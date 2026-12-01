@@ -71,7 +71,7 @@ public sealed class LinuxShellDiscovery : IShellDiscoveryProvider
         if (!string.IsNullOrWhiteSpace(envShell))
             TryAddCandidate(envShell);
 
-        foreach (string line in etcShellsContent.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
+        foreach (string line in etcShellsContent.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
             TryAddCandidate(line);
 
         string[] fallbackPaths =

@@ -27,7 +27,7 @@ public static class SecurityGuard
         bool hasNewlines = text.Contains('\n') || text.Contains('\r');
         if (settings.WarnOnMultiLinePaste && hasNewlines)
         {
-            int lineCount = text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries).Length;
+            int lineCount = text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).Length;
             return new PasteSafetyAssessment(
                 true,
                 $"النص المراد لصقه يحتوي على {lineCount} أسطر وقد يؤدي إلى تنفيذ أوامر متعددة فوراً. هل تريد المتابعة؟");

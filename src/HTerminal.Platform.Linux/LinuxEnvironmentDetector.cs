@@ -87,7 +87,7 @@ public sealed class LinuxEnvironmentDetector : IPlatformCapabilityProvider
     {
         var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (string rawLine in content.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
+        foreach (string rawLine in content.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
         {
             string line = rawLine.Trim();
             if (line.StartsWith('#'))
