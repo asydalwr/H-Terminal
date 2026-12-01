@@ -1,5 +1,8 @@
-using System.IO;
+// Copyright © 2026 Hayder Fuad. All Rights Reserved.
+// Contact: +967776797221 | H-Terminal Cross-Platform Terminal Emulator
+
 using System.Windows;
+using HTerminal.Diagnostics;
 using HTerminal.Platform.Windows;
 
 namespace HTerminal.App;
@@ -9,21 +12,12 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         WindowsPlatformBootstrapper.Initialize();
+        StructuredLogger.Default.LogInfo("AppStartup", "H-Terminal Windows edition started.");
         base.OnStartup(e);
 
         DispatcherUnhandledException += (_, args) =>
         {
-            try
-            {
-                string logDir = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "HTerminal");
-                Directory.CreateDirectory(logDir);
-                File.WriteAllText(
-                    Path.Combine(logDir, "last-error.log"),
-                    $"{DateTimeOffset.UtcNow:O}{Environment.NewLine}{args.Exception}");
-            }
-            catch { }
+            StructuredLogger.Default.RecordCrashRecovery("WpfDispatcher", args.Exception);
 
             MessageBox.Show(
                 $"حدث خطأ غير متوقع في H-Terminal:\n{args.Exception.Message}",

@@ -19,5 +19,7 @@
     <ProjectReference Include="..\HTerminal.Configuration\HTerminal.Configuration.csproj" />
     <ProjectReference Include="..\HTerminal.Services\HTerminal.Services.csproj" />
     <ProjectReference Include="..\HTerminal.Rendering\HTerminal.Rendering.csproj" />
+    <ProjectReference Include="..\HTerminal.Diagnostics\HTerminal.Diagnostics.csproj" />
+    <ProjectReference Include="..\HTerminal.Plugins\HTerminal.Plugins.csproj" />
   </ItemGroup>
 </Project>

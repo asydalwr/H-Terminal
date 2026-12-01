@@ -16,6 +16,11 @@ namespace HTerminal.UnitTests;
 
 public sealed class WpfUiAndDirectWriteTests
 {
+    static WpfUiAndDirectWriteTests()
+    {
+        WindowsPlatformBootstrapper.Initialize();
+    }
+
     private static void RunOnSta(Action action)
     {
         Exception? captured = null;
@@ -162,5 +167,26 @@ public sealed class WpfUiAndDirectWriteTests
         Assert.True(MainWindow.TryParseGesture("Ctrl+OemComma", out var m3, out var k3));
         Assert.Equal(ModifierKeys.Control, m3);
         Assert.Equal(Key.OemComma, k3);
+    }
+
+    [Fact]
+    public void WindowsAboutWindow_DisplaysDeveloperPhoneCopyrightAndVersion()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+
+        RunOnSta(() =>
+        {
+            var about = new AboutWindow();
+            var dev = about.FindName("DeveloperText") as TextBlock;
+            var phone = about.FindName("PhoneText") as TextBlock;
+            var copy = about.FindName("CopyrightText") as TextBlock;
+            var ver = about.FindName("VersionText") as TextBlock;
+
+            Assert.Contains("Hayder Fuad", dev?.Text);
+            Assert.Contains("+967776797221", phone?.Text);
+            Assert.Contains("Hayder Fuad", copy?.Text);
+            Assert.Contains(Core.AppMetadata.GetVersionString(), ver?.Text);
+            about.Close();
+        });
     }
 }

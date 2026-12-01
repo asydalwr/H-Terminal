@@ -240,6 +240,7 @@
                         <RowDefinition Height="*"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
                     <TextBlock Grid.Row="0" Text="مدير اختصارات لوحة المفاتيح (اختر إجراءً واضغط الاختصار الجديد):" FontWeight="Bold" Margin="0,0,0,8"/>
@@ -250,7 +251,7 @@
                              BorderBrush="{DynamicResource ThemeBorderBrush}"
                              SelectionChanged="ShortcutsList_SelectionChanged"/>
 
-                    <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,10,0,12">
+                    <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,10,0,10">
                         <TextBlock x:Name="ShortcutActionText" Text="الإجراء: —" Width="150" VerticalAlignment="Center" FontWeight="SemiBold"/>
                         <TextBox x:Name="ShortcutCaptureBox" Width="200" Padding="6,4" IsReadOnly="True"
                                  ToolTip="اضغط هنا ثم اضغط مجموعة المفاتيح المطلوبة"
@@ -259,7 +260,20 @@
                         <Button Content="استعادة الافتراضي" Style="{StaticResource FluentActionButton}" Margin="8,0,0,0" Click="ResetShortcuts_Click"/>
                     </StackPanel>
 
-                    <StackPanel Grid.Row="3" Orientation="Horizontal">
+                    <StackPanel Grid.Row="3" Margin="0,0,0,10">
+                        <TextBlock Text="تخصيص أزرار شريط الأدوات (Toolbar Customization):" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                        <WrapPanel Orientation="Horizontal">
+                            <CheckBox x:Name="TbSearchCheck" Content="بحث" Foreground="{DynamicResource ThemeForegroundBrush}" Margin="0,0,12,4"/>
+                            <CheckBox x:Name="TbPaletteCheck" Content="لوحة الأوامر" Foreground="{DynamicResource ThemeForegroundBrush}" Margin="0,0,12,4"/>
+                            <CheckBox x:Name="TbSplitVCheck" Content="تقسيم عمودي" Foreground="{DynamicResource ThemeForegroundBrush}" Margin="0,0,12,4"/>
+                            <CheckBox x:Name="TbSplitHCheck" Content="تقسيم أفقي" Foreground="{DynamicResource ThemeForegroundBrush}" Margin="0,0,12,4"/>
+                            <CheckBox x:Name="TbNewWindowCheck" Content="نافذة جديدة" Foreground="{DynamicResource ThemeForegroundBrush}" Margin="0,0,12,4"/>
+                            <CheckBox x:Name="TbSettingsCheck" Content="الإعدادات" Foreground="{DynamicResource ThemeForegroundBrush}" Margin="0,0,12,4"/>
+                            <CheckBox x:Name="TbAboutCheck" Content="حول" Foreground="{DynamicResource ThemeForegroundBrush}" Margin="0,0,12,4"/>
+                        </WrapPanel>
+                    </StackPanel>
+
+                    <StackPanel Grid.Row="4" Orientation="Horizontal">
                         <Button Content="تصدير الإعدادات (JSON)" Style="{StaticResource FluentActionButton}" Margin="0,0,10,0" Click="ExportSettings_Click"/>
                         <Button Content="استيراد الإعدادات (JSON)" Style="{StaticResource FluentActionButton}" Click="ImportSettings_Click"/>
                     </StackPanel>

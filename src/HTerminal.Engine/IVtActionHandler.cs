@@ -1,3 +1,6 @@
+// Copyright © 2026 Hayder Fuad. All Rights Reserved.
+// Contact: +967776797221 | H-Terminal Cross-Platform Terminal Emulator
+
 namespace HTerminal.Engine;
 
 public interface IVtActionHandler

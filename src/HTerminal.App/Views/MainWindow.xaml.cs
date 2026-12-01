@@ -1,3 +1,6 @@
+// Copyright © 2026 Hayder Fuad. All Rights Reserved.
+// Contact: +967776797221 | H-Terminal Cross-Platform Terminal Emulator
+
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -8,19 +11,24 @@ using Microsoft.Win32;
 using HTerminal.App.Controls;
 using HTerminal.App.Models;
 using HTerminal.Configuration;
+using HTerminal.Core;
+using HTerminal.Core.Abstractions;
 using HTerminal.Core.Models;
+using HTerminal.Diagnostics;
 using HTerminal.Platform.Windows;
+using HTerminal.Plugins;
 using HTerminal.Rendering;
 using HTerminal.Services;
 
 namespace HTerminal.App.Views;
 
-public partial class MainWindow : Window
+public partial class MainWindow : Window, IPluginContext
 {
     private readonly SettingsService _settingsService = new();
     private readonly HistoryService _historyService = new();
     private readonly SessionRestoreService _sessionRestoreService = new();
     private readonly ProfileService _profileService = new();
+    private readonly PluginManager _pluginManager = new();
 
     private AppSettings _settings;
     private List<TerminalProfile> _profiles = [];
@@ -35,6 +43,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         _settings = _settingsService.Load();
         _profiles = _profileService.BuildEffectiveProfiles(_settings);
+        _pluginManager.LoadBuiltInAndLocalPlugins(this);
 
         BuildPaletteCommands();
         Loaded += MainWindow_Loaded;
@@ -43,6 +52,7 @@ public partial class MainWindow : Window
     private void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
         ApplyThemeAndBackdrop();
+        RefreshToolbarVisibility();
         UpdateOsStatus();
 
         bool restored = false;
@@ -510,7 +520,9 @@ public partial class MainWindow : Window
         _paletteCommands.Add(("تصدير مخرجات الجلسة (Export TXT/HTML)", ExportActiveSessionOutput));
         _paletteCommands.Add(("إيقاف العملية العالقة (Terminate Process Tree)", () => _activeTab?.ActivePane.Session?.TerminateStuckProcess()));
         _paletteCommands.Add(("مسح سجل الأوامر المحلي (Clear Command History)", () => _historyService.Clear()));
+        _paletteCommands.Add(("نافذة جديدة (Ctrl+Shift+N)", OpenAdditionalWindow));
         _paletteCommands.Add(("فتح الإعدادات (Settings)", OpenSettingsDialog));
+        _paletteCommands.Add(("حول H-Terminal", OpenAboutDialog));
 
         foreach (var theme in ThemeCatalog.BuiltInThemes.Concat(_settings.CustomThemes))
         {
@@ -528,6 +540,28 @@ public partial class MainWindow : Window
             var captured = prof;
             _paletteCommands.Add(($"فتح Shell جديد: {captured.Name}", () => OpenNewTab(captured)));
         }
+
+        foreach (var pluginCmd in _pluginManager.Commands)
+        {
+            var cmd = pluginCmd;
+            _paletteCommands.Add(($"\u2699 إضافة: {cmd.DisplayName}", () => cmd.Execute(this)));
+        }
+    }
+
+    private void RefreshToolbarVisibility()
+    {
+        var items = _settings.VisibleToolbarItems;
+        var vis = items is null || items.Count == 0
+            ? new HashSet<string>(["Search", "Palette", "SplitV", "SplitH", "NewWindow", "Settings", "About"], StringComparer.OrdinalIgnoreCase)
+            : new HashSet<string>(items, StringComparer.OrdinalIgnoreCase);
+
+        BtnToolbarSearch.Visibility = vis.Contains("Search") ? Visibility.Visible : Visibility.Collapsed;
+        BtnToolbarPalette.Visibility = vis.Contains("Palette") ? Visibility.Visible : Visibility.Collapsed;
+        BtnToolbarSplitV.Visibility = vis.Contains("SplitV") ? Visibility.Visible : Visibility.Collapsed;
+        BtnToolbarSplitH.Visibility = vis.Contains("SplitH") ? Visibility.Visible : Visibility.Collapsed;
+        BtnToolbarNewWindow.Visibility = vis.Contains("NewWindow") ? Visibility.Visible : Visibility.Collapsed;
+        BtnToolbarSettings.Visibility = vis.Contains("Settings") ? Visibility.Visible : Visibility.Collapsed;
+        BtnToolbarAbout.Visibility = vis.Contains("About") ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void NewTabDefault_Click(object sender, RoutedEventArgs e) =>
@@ -562,9 +596,11 @@ public partial class MainWindow : Window
 
     private void SplitVertical_Click(object sender, RoutedEventArgs e) => SplitActivePane(Orientation.Horizontal);
     private void SplitHorizontal_Click(object sender, RoutedEventArgs e) => SplitActivePane(Orientation.Vertical);
+    private void NewWindow_Click(object sender, RoutedEventArgs e) => OpenAdditionalWindow();
     private void ToggleSearch_Click(object sender, RoutedEventArgs e) => ToggleSearch();
     private void ToggleCommandPalette_Click(object sender, RoutedEventArgs e) => ToggleCommandPalette();
     private void OpenSettings_Click(object sender, RoutedEventArgs e) => OpenSettingsDialog();
+    private void OpenAbout_Click(object sender, RoutedEventArgs e) => OpenAboutDialog();
     private void Minimize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
     private void MaximizeRestore_Click(object sender, RoutedEventArgs e)
     {
@@ -787,6 +823,18 @@ public partial class MainWindow : Window
         _activeTab?.ActivePane.Session?.TerminateStuckProcess();
     }
 
+    private void OpenAdditionalWindow()
+    {
+        var win = new MainWindow();
+        win.Show();
+    }
+
+    private void OpenAboutDialog()
+    {
+        var about = new AboutWindow { Owner = this };
+        about.ShowDialog();
+    }
+
     private void OpenSettingsDialog()
     {
         var dlg = new SettingsWindow(_settings, _settingsService, _profiles, _historyService) { Owner = this };
@@ -797,12 +845,20 @@ public partial class MainWindow : Window
             _profiles = _profileService.BuildEffectiveProfiles(_settings);
             BuildPaletteCommands();
             ApplyThemeAndBackdrop();
+            RefreshToolbarVisibility();
         }
     }
 
     private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
         Key actualKey = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && actualKey == Key.N)
+        {
+            OpenAdditionalWindow();
+            e.Handled = true;
+            return;
+        }
+
         string? action = MatchConfiguredAction(actualKey, Keyboard.Modifiers);
         if (action is null) return;
 
@@ -996,4 +1052,18 @@ public partial class MainWindow : Window
         win.Content = panel;
         return win.ShowDialog() == true ? box.Text : null;
     }
+
+    // IPluginContext
+    public void SendTextToActiveSession(string text)
+    {
+        if (_activeTab?.ActivePane.Session is { } sess)
+            _ = sess.SendTextAsync(text);
+    }
+
+    public void ShowNotification(string title, string message)
+    {
+        Dispatcher.BeginInvoke(() => StatusProfileText.Text = $"[{title}] {message}");
+    }
+
+    public PlatformCapabilityReport? GetPlatformCapabilities() => PtyBackendRegistry.Capabilities?.GetReport();
 }

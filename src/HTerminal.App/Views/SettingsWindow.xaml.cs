@@ -1,3 +1,6 @@
+// Copyright © 2026 Hayder Fuad. All Rights Reserved.
+// Contact: +967776797221 | H-Terminal Cross-Platform Terminal Emulator
+
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
@@ -69,6 +72,15 @@ public partial class SettingsWindow : Window
         ClickableUrlsCheck.IsChecked = UpdatedSettings.EnableClickableUrls;
         SuggestionsCheck.IsChecked = UpdatedSettings.EnableCommandSuggestions;
         RestoreSessionCheck.IsChecked = UpdatedSettings.RestoreSessionsOnStartup;
+
+        var vis = new HashSet<string>(UpdatedSettings.VisibleToolbarItems ?? [], StringComparer.OrdinalIgnoreCase);
+        TbSearchCheck.IsChecked = vis.Count == 0 || vis.Contains("Search");
+        TbPaletteCheck.IsChecked = vis.Count == 0 || vis.Contains("Palette");
+        TbSplitVCheck.IsChecked = vis.Count == 0 || vis.Contains("SplitV");
+        TbSplitHCheck.IsChecked = vis.Count == 0 || vis.Contains("SplitH");
+        TbNewWindowCheck.IsChecked = vis.Count == 0 || vis.Contains("NewWindow");
+        TbSettingsCheck.IsChecked = vis.Count == 0 || vis.Contains("Settings");
+        TbAboutCheck.IsChecked = vis.Count == 0 || vis.Contains("About");
 
         RefreshProfilesList();
         RefreshShortcutsList();
@@ -432,6 +444,16 @@ public partial class SettingsWindow : Window
         UpdatedSettings.EnableClickableUrls = ClickableUrlsCheck.IsChecked == true;
         UpdatedSettings.EnableCommandSuggestions = SuggestionsCheck.IsChecked == true;
         UpdatedSettings.RestoreSessionsOnStartup = RestoreSessionCheck.IsChecked == true;
+
+        var tb = new List<string>();
+        if (TbSearchCheck.IsChecked == true) tb.Add("Search");
+        if (TbPaletteCheck.IsChecked == true) tb.Add("Palette");
+        if (TbSplitVCheck.IsChecked == true) tb.Add("SplitV");
+        if (TbSplitHCheck.IsChecked == true) tb.Add("SplitH");
+        if (TbNewWindowCheck.IsChecked == true) tb.Add("NewWindow");
+        if (TbSettingsCheck.IsChecked == true) tb.Add("Settings");
+        if (TbAboutCheck.IsChecked == true) tb.Add("About");
+        UpdatedSettings.VisibleToolbarItems = tb;
 
         DialogResult = true;
         Close();

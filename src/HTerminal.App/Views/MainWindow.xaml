@@ -28,11 +28,13 @@
                 BorderThickness="0,0,0,1" Padding="8,4,4,0">
             <DockPanel LastChildFill="True">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True">
-                    <Button Content="🔍" ToolTip="بحث في الطرفية" Style="{StaticResource FluentIconButton}" Click="ToggleSearch_Click"/>
-                    <Button Content="⌘" ToolTip="لوحة الأوامر" Style="{StaticResource FluentIconButton}" Click="ToggleCommandPalette_Click"/>
-                    <Button Content="◫" ToolTip="تقسيم عمودي" Style="{StaticResource FluentIconButton}" Click="SplitVertical_Click"/>
-                    <Button Content="⬓" ToolTip="تقسيم أفقي" Style="{StaticResource FluentIconButton}" Click="SplitHorizontal_Click"/>
-                    <Button Content="⚙" ToolTip="الإعدادات" Style="{StaticResource FluentIconButton}" Click="OpenSettings_Click"/>
+                    <Button x:Name="BtnToolbarSearch" Content="🔍" ToolTip="بحث في الطرفية (Ctrl+Shift+F)" Style="{StaticResource FluentIconButton}" Click="ToggleSearch_Click"/>
+                    <Button x:Name="BtnToolbarPalette" Content="⌘" ToolTip="لوحة الأوامر (Ctrl+Shift+P)" Style="{StaticResource FluentIconButton}" Click="ToggleCommandPalette_Click"/>
+                    <Button x:Name="BtnToolbarSplitV" Content="◫" ToolTip="تقسيم عمودي" Style="{StaticResource FluentIconButton}" Click="SplitVertical_Click"/>
+                    <Button x:Name="BtnToolbarSplitH" Content="⬓" ToolTip="تقسيم أفقي" Style="{StaticResource FluentIconButton}" Click="SplitHorizontal_Click"/>
+                    <Button x:Name="BtnToolbarNewWindow" Content="❐" ToolTip="نافذة جديدة (Ctrl+Shift+N)" Style="{StaticResource FluentIconButton}" Click="NewWindow_Click"/>
+                    <Button x:Name="BtnToolbarSettings" Content="⚙" ToolTip="الإعدادات" Style="{StaticResource FluentIconButton}" Click="OpenSettings_Click"/>
+                    <Button x:Name="BtnToolbarAbout" Content="ℹ" ToolTip="حول H-Terminal" Style="{StaticResource FluentIconButton}" Click="OpenAbout_Click"/>
                     <Rectangle Width="1" Height="18" Fill="{DynamicResource ThemeBorderBrush}" Margin="6,0"/>
                     <Button Content="—" Width="38" Style="{StaticResource FluentIconButton}" Click="Minimize_Click"/>
                     <Button x:Name="MaxRestoreBtn" Content="☐" Width="38" Style="{StaticResource FluentIconButton}" Click="MaximizeRestore_Click"/>
