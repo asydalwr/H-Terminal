@@ -1,4 +1,5 @@
 using System.Text.Json;
+using HTerminal.Core;
 using HTerminal.Core.Models;
 
 namespace HTerminal.Configuration;
@@ -16,9 +17,7 @@ public sealed class SettingsService
 
     public SettingsService(string? customDirectory = null)
     {
-        SettingsDirectory = customDirectory ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "HTerminal");
+        SettingsDirectory = customDirectory ?? AppPaths.GetConfigDirectory();
     }
 
     public AppSettings Load()

@@ -7,6 +7,11 @@ namespace HTerminal.IntegrationTests;
 
 public sealed class ConPtyIntegrationTests
 {
+    static ConPtyIntegrationTests()
+    {
+        WindowsPlatformBootstrapper.Initialize();
+    }
+
     private static async Task<string> WaitForOutputContainsAsync(TerminalSession session, string needle, int timeoutMs = 8000)
     {
         var deadline = Environment.TickCount64 + timeoutMs;

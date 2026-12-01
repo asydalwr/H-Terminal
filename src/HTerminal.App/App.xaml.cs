@@ -1,5 +1,6 @@
 using System.IO;
 using System.Windows;
+using HTerminal.Platform.Windows;
 
 namespace HTerminal.App;
 
@@ -7,6 +8,7 @@ public partial class App : Application
 {
     protected override void OnStartup(StartupEventArgs e)
     {
+        WindowsPlatformBootstrapper.Initialize();
         base.OnStartup(e);
 
         DispatcherUnhandledException += (_, args) =>

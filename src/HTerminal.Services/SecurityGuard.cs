@@ -1,3 +1,4 @@
+using HTerminal.Core;
 using HTerminal.Core.Models;
 
 namespace HTerminal.Services;
@@ -50,7 +51,7 @@ public static class SecurityGuard
     {
         if (string.IsNullOrWhiteSpace(path)) return true;
         if (path.IndexOfAny(['|', '&', ';', '`', '\r', '\n']) >= 0) return false;
-        string expanded = Environment.ExpandEnvironmentVariables(path);
+        string expanded = AppPaths.ExpandPathVariables(path);
         return Directory.Exists(expanded);
     }
 

@@ -5,11 +5,13 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
     <Deterministic>true</Deterministic>
-    <Version>1.0.0</Version>
-    <AssemblyVersion>1.0.0.0</AssemblyVersion>
-    <FileVersion>1.0.0.0</FileVersion>
-    <Company>H-Terminal Project</Company>
+    <Version>2.0.0</Version>
+    <AssemblyVersion>2.0.0.0</AssemblyVersion>
+    <FileVersion>2.0.0.0</FileVersion>
+    <Authors>Hayder Fuad</Authors>
+    <Company>Hayder Fuad</Company>
     <Product>H-Terminal</Product>
-    <Copyright>Copyright (c) 2026 H-Terminal Contributors</Copyright>
+    <Description>H-Terminal — A Modern Cross-Platform Terminal Emulator with Advanced Arabic RTL and OpenType Shaping</Description>
+    <Copyright>Copyright © 2026 Hayder Fuad. All Rights Reserved.</Copyright>
   </PropertyGroup>
 </Project>

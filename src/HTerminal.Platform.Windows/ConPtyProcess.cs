@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
+using HTerminal.Core.Abstractions;
 using Microsoft.Win32.SafeHandles;
 
 namespace HTerminal.Platform.Windows;
@@ -20,7 +21,7 @@ public sealed class ConPtyStartOptions
 /// UTF-8 pipe streams, resize support, and graceful fallback to redirected
 /// standard I/O pipes if ConPTY is unavailable on an older OS build.
 /// </summary>
-public sealed class ConPtyProcess : IDisposable
+public sealed class ConPtyProcess : ITerminalPtyProcess
 {
     private IntPtr _hPC;
     private SafeProcessHandle? _processHandle;
@@ -35,6 +36,7 @@ public sealed class ConPtyProcess : IDisposable
     public Stream OutputStream { get; }
     public int ProcessId { get; }
     public bool IsConPtyMode { get; }
+    public bool IsPtyMode => IsConPtyMode;
     public bool HasExited { get; private set; }
     public int? ExitCode { get; private set; }
 
@@ -85,6 +87,19 @@ public sealed class ConPtyProcess : IDisposable
             try { ExitCode = fallbackProcess.ExitCode; } catch { ExitCode = -1; }
             Exited?.Invoke(this, ExitCode ?? -1);
         };
+    }
+
+    public static ConPtyProcess Start(PtyStartOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        return Start(new ConPtyStartOptions
+        {
+            CommandLine = options.CommandLine,
+            WorkingDirectory = options.WorkingDirectory,
+            EnvironmentVariables = options.EnvironmentVariables,
+            Columns = options.Columns,
+            Rows = options.Rows
+        });
     }
 
     public static ConPtyProcess Start(ConPtyStartOptions options)
@@ -299,6 +314,30 @@ public sealed class ConPtyProcess : IDisposable
         if (hpc != IntPtr.Zero)
         {
             NativeMethods.ClosePseudoConsole(hpc);
+        }
+    }
+
+    public void SendSignal(PtySignal signal)
+    {
+        if (Volatile.Read(ref _disposedFlag) != 0)
+            return;
+
+        switch (signal)
+        {
+            case PtySignal.Interrupt:
+            case PtySignal.Break:
+                try
+                {
+                    InputStream.WriteByte(0x03);
+                    InputStream.Flush();
+                }
+                catch { }
+                break;
+            case PtySignal.Quit:
+            case PtySignal.Terminate:
+            case PtySignal.Kill:
+                Terminate();
+                break;
         }
     }
 

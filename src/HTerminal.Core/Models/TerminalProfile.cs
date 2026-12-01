@@ -116,6 +116,7 @@ public sealed class AppSettings
     public bool RestoreSessionsOnStartup { get; set; } = true;
     public int ScrollbackLines { get; set; } = 10000;
     public bool TelemetryEnabled { get; set; } = false; // Strictly off by default
+    public List<string> VisibleToolbarItems { get; set; } = ["Search", "Palette", "SplitV", "SplitH", "NewWindow", "Settings", "About"];
     public List<TerminalProfile> Profiles { get; set; } = [];
     public List<TerminalTheme> CustomThemes { get; set; } = [];
     public List<KeyBindingConfig> KeyBindings { get; set; } = [];

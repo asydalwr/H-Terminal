@@ -1,4 +1,5 @@
 using System.Text.Json;
+using HTerminal.Core;
 
 namespace HTerminal.Configuration;
 
@@ -34,9 +35,7 @@ public sealed class SessionRestoreService
 
     public SessionRestoreService(string? directory = null)
     {
-        string dir = directory ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "HTerminal");
+        string dir = directory ?? AppPaths.GetDataDirectory();
         _filePath = Path.Combine(dir, "session.json");
     }
 

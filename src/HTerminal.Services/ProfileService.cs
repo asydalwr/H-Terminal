@@ -1,13 +1,25 @@
+// Copyright © 2026 Hayder Fuad. All Rights Reserved.
+// Contact: +967776797221 | H-Terminal Cross-Platform Terminal Emulator
+
+using HTerminal.Core;
+using HTerminal.Core.Abstractions;
 using HTerminal.Core.Models;
-using HTerminal.Platform.Windows;
 
 namespace HTerminal.Services;
 
 public sealed class ProfileService
 {
+    private readonly IShellDiscoveryProvider? _discoveryProvider;
+
+    public ProfileService(IShellDiscoveryProvider? discoveryProvider = null)
+    {
+        _discoveryProvider = discoveryProvider;
+    }
+
     public List<TerminalProfile> BuildEffectiveProfiles(AppSettings settings)
     {
-        var discovered = ShellDiscovery.DiscoverInstalledShells();
+        var provider = _discoveryProvider ?? PtyBackendRegistry.ShellDiscovery;
+        var discovered = provider?.DiscoverInstalledShells() ?? [];
         var merged = new List<TerminalProfile>();
 
         // Keep user-configured profiles first
@@ -27,15 +39,33 @@ public sealed class ProfileService
         // Ultimate fallback if running in a minimal environment
         if (merged.Count == 0)
         {
-            merged.Add(new TerminalProfile
+            if (OperatingSystem.IsWindows())
             {
-                Id = "windows-powershell",
-                Name = "Windows PowerShell",
-                CommandLine = "powershell.exe",
-                Arguments = "-NoLogo",
-                WorkingDirectory = "%USERPROFILE%",
-                IsDefault = true
-            });
+                merged.Add(new TerminalProfile
+                {
+                    Id = "windows-powershell",
+                    Name = "Windows PowerShell",
+                    CommandLine = "powershell.exe",
+                    Arguments = "-NoLogo",
+                    WorkingDirectory = "%USERPROFILE%",
+                    IsDefault = true
+                });
+            }
+            else
+            {
+                string fallbackShell = Environment.GetEnvironmentVariable("SHELL") is { Length: > 0 } sh && File.Exists(sh)
+                    ? sh
+                    : "/bin/sh";
+                merged.Add(new TerminalProfile
+                {
+                    Id = "unix-shell",
+                    Name = Path.GetFileName(fallbackShell),
+                    CommandLine = fallbackShell,
+                    Arguments = "-i",
+                    WorkingDirectory = AppPaths.GetDefaultHomeDirectory(),
+                    IsDefault = true
+                });
+            }
         }
 
         return merged;

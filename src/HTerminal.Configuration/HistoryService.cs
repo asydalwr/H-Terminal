@@ -1,4 +1,5 @@
 using System.Text.Json;
+using HTerminal.Core;
 using HTerminal.Core.Models;
 
 namespace HTerminal.Configuration;
@@ -16,9 +17,7 @@ public sealed class HistoryService
 
     public HistoryService(string? directory = null)
     {
-        string dir = directory ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "HTerminal");
+        string dir = directory ?? AppPaths.GetDataDirectory();
         _filePath = Path.Combine(dir, "history.json");
         Load();
     }

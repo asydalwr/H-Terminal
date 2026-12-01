@@ -1,15 +1,20 @@
+// Copyright © 2026 Hayder Fuad. All Rights Reserved.
+// Contact: +967776797221 | H-Terminal Cross-Platform Terminal Emulator
+
+using HTerminal.Core;
+using HTerminal.Core.Abstractions;
 using HTerminal.Core.Models;
-using HTerminal.Platform.Windows;
 
 namespace HTerminal.Engine;
 
 /// <summary>
-/// Live interactive terminal session bridging ConPTY, streaming VT parser, and TerminalState.
+/// Live interactive cross-platform terminal session bridging ITerminalPtyProcess (Windows ConPTY or Linux POSIX PTY),
+/// streaming VT parser, and TerminalState.
 /// Uses strict lock ordering: events are never invoked while holding _stateLock.
 /// </summary>
 public sealed class TerminalSession : IDisposable
 {
-    private readonly ConPtyProcess _process;
+    private readonly ITerminalPtyProcess _process;
     private readonly VtParser _parser;
     private readonly CancellationTokenSource _cts = new();
     private readonly object _stateLock = new();
@@ -20,7 +25,8 @@ public sealed class TerminalSession : IDisposable
     public TerminalProfile Profile { get; }
     public TerminalState State { get; }
     public int ProcessId => _process.ProcessId;
-    public bool IsConPtyMode => _process.IsConPtyMode;
+    public bool IsConPtyMode => _process.IsPtyMode;
+    public bool IsPtyMode => _process.IsPtyMode;
     public bool HasExited => _process.HasExited;
     public int? ExitCode => _process.ExitCode;
     public string CurrentWorkingDirectory { get; private set; }
@@ -30,10 +36,15 @@ public sealed class TerminalSession : IDisposable
     public event EventHandler<string>? WorkingDirectoryChanged;
     public event EventHandler<int>? SessionExited;
 
-    public TerminalSession(TerminalProfile profile, int columns = 120, int rows = 32, int scrollbackLines = 10000)
+    public TerminalSession(
+        TerminalProfile profile,
+        int columns = 120,
+        int rows = 32,
+        int scrollbackLines = 10000,
+        Func<PtyStartOptions, ITerminalPtyProcess>? ptyFactory = null)
     {
         Profile = profile ?? throw new ArgumentNullException(nameof(profile));
-        CurrentWorkingDirectory = profile.WorkingDirectory;
+        CurrentWorkingDirectory = AppPaths.ExpandPathVariables(profile.WorkingDirectory);
         State = new TerminalState(columns, rows, scrollbackLines);
         _parser = new VtParser(State);
 
@@ -47,14 +58,20 @@ public sealed class TerminalSession : IDisposable
             ? QuoteIfNeeded(profile.CommandLine)
             : $"{QuoteIfNeeded(profile.CommandLine)} {profile.Arguments}";
 
-        _process = ConPtyProcess.Start(new ConPtyStartOptions
+        var options = new PtyStartOptions
         {
             CommandLine = fullCmd,
-            WorkingDirectory = profile.WorkingDirectory,
+            Executable = profile.CommandLine,
+            Arguments = profile.Arguments,
+            WorkingDirectory = CurrentWorkingDirectory,
             EnvironmentVariables = profile.EnvironmentVariables,
             Columns = (short)Math.Clamp(columns, 2, short.MaxValue),
             Rows = (short)Math.Clamp(rows, 2, short.MaxValue)
-        });
+        };
+
+        _process = ptyFactory is not null
+            ? ptyFactory(options)
+            : PtyBackendRegistry.CreateProcess(options);
 
         _process.Exited += (_, code) => SessionExited?.Invoke(this, code);
 
@@ -107,6 +124,8 @@ public sealed class TerminalSession : IDisposable
     public Task SendCtrlCAsync() => SendBytesAsync([0x03]);
 
     public Task SendCtrlBreakAsync() => SendKeyAsync(TerminalKey.Break);
+
+    public void SendSignal(PtySignal signal) => _process.SendSignal(signal);
 
     public Task SendPasteAsync(string text)
     {
