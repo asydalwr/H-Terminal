@@ -1,6 +1,10 @@
+<p align="center">
+  <img src="./assets/branding/logo/h-terminal-logo-horizontal-transparent.png" alt="H-Terminal Logo" width="560" />
+</p>
+
 # H-Terminal
 
-**A Modern Cross-Platform Terminal Emulator** — [النسخة العربية (README_AR.md)](./README_AR.md)
+**A Modern Cross-Platform Terminal Emulator** — [النسخة العربية (README_AR.md)](./README_AR.md) · [Brand Identity (assets/branding/README.md)](./assets/branding/README.md)
 
 **H-Terminal** is a GPU-accelerated, bilingual-first terminal emulator written in C# / .NET 8 by **Hayder Fuad**, engineered to deliver genuine native terminal performance and authentic Arabic (RTL, OpenType contextual shaping, GPOS diacritics, mixed RTL/LTR, emoji) alongside English across **Windows** and **Linux** (`x86_64` & `ARM64`).
 

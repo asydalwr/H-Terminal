@@ -41,12 +41,26 @@ public partial class MainWindow : Window, IPluginContext
     public MainWindow()
     {
         InitializeComponent();
+        LoadBrandAssetsSafe();
         _settings = _settingsService.Load();
         _profiles = _profileService.BuildEffectiveProfiles(_settings);
         _pluginManager.LoadBuiltInAndLocalPlugins(this);
 
         BuildPaletteCommands();
         Loaded += MainWindow_Loaded;
+    }
+
+    private void LoadBrandAssetsSafe()
+    {
+        try
+        {
+            if (UriParser.IsKnownScheme("pack"))
+            {
+                Icon = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri("pack://application:,,,/Assets/h-terminal.ico"));
+                ChromeBrandImage.Source = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/h-terminal-256.png"));
+            }
+        }
+        catch { }
     }
 
     private void MainWindow_Loaded(object sender, RoutedEventArgs e)

@@ -29,8 +29,9 @@ modules:
       - install -Dm644 assets/linux/h-terminal.desktop /app/share/applications/io.github.hayderfuad.HTerminal.desktop
       - sed -i 's/^Icon=h-terminal/Icon=io.github.hayderfuad.HTerminal/' /app/share/applications/io.github.hayderfuad.HTerminal.desktop
       - install -Dm644 assets/linux/io.github.hayderfuad.HTerminal.metainfo.xml /app/share/metainfo/io.github.hayderfuad.HTerminal.metainfo.xml
-      - install -Dm644 assets/icons/h-terminal.svg /app/share/icons/hicolor/scalable/apps/io.github.hayderfuad.HTerminal.svg
-      - install -Dm644 assets/icons/h-terminal.png /app/share/icons/hicolor/256x256/apps/io.github.hayderfuad.HTerminal.png
+      - install -Dm644 assets/branding/linux/flatpak/io.github.hayderfuad.HTerminal.svg /app/share/icons/hicolor/scalable/apps/io.github.hayderfuad.HTerminal.svg
+      - install -Dm644 assets/branding/linux/flatpak/io.github.hayderfuad.HTerminal-256.png /app/share/icons/hicolor/256x256/apps/io.github.hayderfuad.HTerminal.png
+      - install -Dm644 assets/branding/linux/flatpak/io.github.hayderfuad.HTerminal.png /app/share/icons/hicolor/512x512/apps/io.github.hayderfuad.HTerminal.png
     sources:
       - type: dir
         path: ../../..

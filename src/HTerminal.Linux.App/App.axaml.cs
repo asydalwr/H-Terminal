@@ -31,7 +31,18 @@ public partial class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             desktop.ShutdownMode = Avalonia.Controls.ShutdownMode.OnLastWindowClose;
-            desktop.MainWindow = new MainWindow();
+            var splash = new SplashWindow();
+            desktop.MainWindow = splash;
+            splash.Show();
+
+            Avalonia.Threading.DispatcherTimer.RunOnce(() =>
+            {
+                var mainWindow = new MainWindow();
+                desktop.MainWindow = mainWindow;
+                mainWindow.Show();
+                mainWindow.Activate();
+                splash.Close();
+            }, TimeSpan.FromMilliseconds(350));
         }
 
         base.OnFrameworkInitializationCompleted();

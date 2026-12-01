@@ -23,7 +23,6 @@ mkdir -p "$STAGE/DEBIAN" \
          "$STAGE/usr/share/applications" \
          "$STAGE/usr/share/metainfo" \
          "$STAGE/usr/share/icons/hicolor/scalable/apps" \
-         "$STAGE/usr/share/icons/hicolor/256x256/apps" \
          "$STAGE/usr/share/man/man1" \
          "$STAGE/usr/share/doc/h-terminal" \
          "$OUT_DIR"
@@ -34,10 +33,14 @@ ln -s "/opt/h-terminal/h-terminal" "$STAGE/usr/bin/h-terminal"
 
 cp "$REPO_ROOT/assets/linux/h-terminal.desktop" "$STAGE/usr/share/applications/h-terminal.desktop"
 cp "$REPO_ROOT/assets/linux/io.github.hayderfuad.HTerminal.metainfo.xml" "$STAGE/usr/share/metainfo/"
-cp "$REPO_ROOT/assets/icons/h-terminal.svg" "$STAGE/usr/share/icons/hicolor/scalable/apps/h-terminal.svg"
-if [[ -f "$REPO_ROOT/assets/icons/h-terminal.png" ]]; then
-  cp "$REPO_ROOT/assets/icons/h-terminal.png" "$STAGE/usr/share/icons/hicolor/256x256/apps/h-terminal.png"
-fi
+cp "$REPO_ROOT/assets/branding/linux/hicolor/scalable/apps/h-terminal.svg" "$STAGE/usr/share/icons/hicolor/scalable/apps/h-terminal.svg"
+for sz in 16 24 32 48 64 128 256 512; do
+  if [[ -f "$REPO_ROOT/assets/branding/linux/hicolor/${sz}x${sz}/apps/h-terminal.png" ]]; then
+    mkdir -p "$STAGE/usr/share/icons/hicolor/${sz}x${sz}/apps"
+    cp "$REPO_ROOT/assets/branding/linux/hicolor/${sz}x${sz}/apps/h-terminal.png" \
+       "$STAGE/usr/share/icons/hicolor/${sz}x${sz}/apps/h-terminal.png"
+  fi
+done
 
 gzip -cn "$REPO_ROOT/packaging/linux/man/h-terminal.1" > "$STAGE/usr/share/man/man1/h-terminal.1.gz"
 cp "$REPO_ROOT/LICENSE" "$STAGE/usr/share/doc/h-terminal/copyright"

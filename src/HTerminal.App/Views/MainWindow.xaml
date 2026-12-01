@@ -43,7 +43,8 @@
 
                 <DockPanel LastChildFill="True" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True">
                     <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock Text="H-Terminal" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource ThemeAccentBrush}" VerticalAlignment="Center" Margin="4,0,10,0"/>
+                        <Image x:Name="ChromeBrandImage" Width="20" Height="20" Margin="4,0,6,0" RenderOptions.BitmapScalingMode="HighQuality"/>
+                        <TextBlock Text="H-Terminal" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource ThemeAccentBrush}" VerticalAlignment="Center" Margin="0,0,10,0"/>
                     </StackPanel>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0,8,0">
                         <Button Content="＋" ToolTip="تبويب جديد (Shell الافتراضي)" Style="{StaticResource FluentIconButton}" Click="NewTabDefault_Click"/>

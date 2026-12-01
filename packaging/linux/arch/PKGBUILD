@@ -34,8 +34,10 @@ package() {
 
   install -Dm644 "${srcdir}/../../../assets/linux/h-terminal.desktop" "${pkgdir}/usr/share/applications/h-terminal.desktop"
   install -Dm644 "${srcdir}/../../../assets/linux/io.github.hayderfuad.HTerminal.metainfo.xml" "${pkgdir}/usr/share/metainfo/io.github.hayderfuad.HTerminal.metainfo.xml"
-  install -Dm644 "${srcdir}/../../../assets/icons/h-terminal.svg" "${pkgdir}/usr/share/icons/hicolor/scalable/apps/h-terminal.svg"
-  install -Dm644 "${srcdir}/../../../assets/icons/h-terminal.png" "${pkgdir}/usr/share/icons/hicolor/256x256/apps/h-terminal.png"
+  install -Dm644 "${srcdir}/../../../assets/branding/linux/hicolor/scalable/apps/h-terminal.svg" "${pkgdir}/usr/share/icons/hicolor/scalable/apps/h-terminal.svg"
+  for sz in 16 24 32 48 64 128 256 512; do
+    install -Dm644 "${srcdir}/../../../assets/branding/linux/hicolor/${sz}x${sz}/apps/h-terminal.png" "${pkgdir}/usr/share/icons/hicolor/${sz}x${sz}/apps/h-terminal.png"
+  done
   install -Dm644 "${srcdir}/../../../packaging/linux/man/h-terminal.1" "${pkgdir}/usr/share/man/man1/h-terminal.1"
   install -Dm644 "${srcdir}/../../../LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
   install -Dm644 "${srcdir}/../../../THIRD_PARTY_NOTICES.md" "${pkgdir}/usr/share/licenses/${pkgname}/THIRD_PARTY_NOTICES.md"

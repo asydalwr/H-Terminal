@@ -5,6 +5,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media.Imaging;
 using HTerminal.Core;
 using HTerminal.Core.Abstractions;
 
@@ -15,7 +16,30 @@ public partial class AboutWindow : Window
     public AboutWindow()
     {
         InitializeComponent();
+        LoadBrandAssetsSafe();
         PopulateMetadata();
+    }
+
+    private void LoadBrandAssetsSafe()
+    {
+        try
+        {
+            if (UriParser.IsKnownScheme("pack"))
+            {
+                Icon = BitmapFrame.Create(new Uri("pack://application:,,,/Assets/h-terminal.ico"));
+                BrandBadgeImage.Source = new BitmapImage(new Uri("pack://application:,,,/Assets/h-terminal-256.png"));
+                return;
+            }
+        }
+        catch { }
+
+        try
+        {
+            string localIcon = Path.Combine(AppContext.BaseDirectory, "Assets", "h-terminal-256.png");
+            if (File.Exists(localIcon))
+                BrandBadgeImage.Source = new BitmapImage(new Uri(localIcon));
+        }
+        catch { }
     }
 
     private void PopulateMetadata()

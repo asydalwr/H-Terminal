@@ -28,6 +28,7 @@ public sealed class WpfUiAndDirectWriteTests
         {
             try { action(); }
             catch (Exception ex) { captured = ex; }
+            finally { System.Windows.Threading.Dispatcher.CurrentDispatcher.InvokeShutdown(); }
         });
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
@@ -187,6 +188,21 @@ public sealed class WpfUiAndDirectWriteTests
             Assert.Contains("Hayder Fuad", copy?.Text);
             Assert.Contains(Core.AppMetadata.GetVersionString(), ver?.Text);
             about.Close();
+        });
+    }
+
+    [Fact]
+    public void WindowsSplashWindow_InitializesCleanlyWithBrandMetadata()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+
+        RunOnSta(() =>
+        {
+            var splash = new SplashWindow();
+            var copy = splash.FindName("CopyrightText") as TextBlock;
+            Assert.Contains("Hayder Fuad", copy?.Text);
+            Assert.Contains(Core.AppMetadata.GetVersionString(), copy?.Text);
+            splash.Close();
         });
     }
 }

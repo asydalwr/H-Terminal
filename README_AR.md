@@ -1,6 +1,10 @@
+<p align="center">
+  <img src="./assets/branding/logo/h-terminal-logo-horizontal-transparent.png" alt="H-Terminal Logo" width="560" />
+</p>
+
 # H-Terminal — محاكي طرفية احترافي متعدد الأنظمة
 
-**A Modern Cross-Platform Terminal Emulator**  
+**A Modern Cross-Platform Terminal Emulator** · [دليل الهوية البصرية والشعار](./assets/branding/README.md)  
 **المبرمج وصاحب المشروع:** Hayder Fuad | **رقم التواصل الرسمي:** `+967776797221`  
 **حقوق الملكية:** Copyright © 2026 Hayder Fuad. All Rights Reserved.
 

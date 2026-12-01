@@ -164,6 +164,17 @@ public sealed class HarfBuzzAndAvaloniaTests
     }
 
     [AvaloniaFact]
+    public void LinuxSplashWindow_RendersBrandLogoAndCopyrightCleanly()
+    {
+        var splash = new SplashWindow();
+        splash.Show();
+        var copy = splash.FindControl<TextBlock>("CopyrightText");
+        Assert.Contains("Hayder Fuad", copy?.Text);
+        Assert.Contains(AppMetadata.GetVersionString(), copy?.Text);
+        splash.Close();
+    }
+
+    [AvaloniaFact]
     public void MainWindow_SupportsTabsSplitPanesThemesAndShutdownCleanly()
     {
         var win = new MainWindow(_ => new FakeHeadlessPtyProcess());

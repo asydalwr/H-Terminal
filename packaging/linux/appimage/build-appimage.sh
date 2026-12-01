@@ -30,13 +30,11 @@ cp "$REPO_ROOT/assets/linux/h-terminal.desktop" "$APPDIR/h-terminal.desktop"
 cp "$REPO_ROOT/assets/linux/h-terminal.desktop" "$APPDIR/usr/share/applications/"
 cp "$REPO_ROOT/assets/linux/io.github.hayderfuad.HTerminal.metainfo.xml" "$APPDIR/usr/share/metainfo/"
 
-if [[ -f "$REPO_ROOT/assets/icons/h-terminal.png" ]]; then
-  cp "$REPO_ROOT/assets/icons/h-terminal.png" "$APPDIR/h-terminal.png"
-  cp "$REPO_ROOT/assets/icons/h-terminal.png" "$APPDIR/.DirIcon"
-  cp "$REPO_ROOT/assets/icons/h-terminal.png" "$APPDIR/usr/share/icons/hicolor/256x256/apps/"
-else
-  cp "$REPO_ROOT/assets/icons/h-terminal.svg" "$APPDIR/h-terminal.svg"
-fi
+cp "$REPO_ROOT/assets/branding/linux/appimage/h-terminal.png" "$APPDIR/h-terminal.png"
+cp "$REPO_ROOT/assets/branding/linux/appimage/.DirIcon" "$APPDIR/.DirIcon"
+cp "$REPO_ROOT/assets/branding/linux/appimage/h-terminal.png" "$APPDIR/usr/share/icons/hicolor/256x256/apps/h-terminal.png"
+mkdir -p "$APPDIR/usr/share/icons/hicolor/scalable/apps"
+cp "$REPO_ROOT/assets/branding/linux/appimage/h-terminal.svg" "$APPDIR/usr/share/icons/hicolor/scalable/apps/h-terminal.svg"
 
 if ! command -v appimagetool >/dev/null 2>&1; then
   echo "appimagetool not found; install appimagetool for ${ARCH} or run inside Linux CI." >&2

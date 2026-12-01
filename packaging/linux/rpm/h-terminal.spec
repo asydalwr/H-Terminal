@@ -39,10 +39,11 @@ ln -s /opt/h-terminal/h-terminal %{buildroot}%{_bindir}/h-terminal
 
 install -m 0644 %{_repo_root}/assets/linux/h-terminal.desktop %{buildroot}%{_datadir}/applications/h-terminal.desktop
 install -m 0644 %{_repo_root}/assets/linux/io.github.hayderfuad.HTerminal.metainfo.xml %{buildroot}%{_datadir}/metainfo/
-install -m 0644 %{_repo_root}/assets/icons/h-terminal.svg %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/h-terminal.svg
-if [ -f "%{_repo_root}/assets/icons/h-terminal.png" ]; then
-  install -m 0644 %{_repo_root}/assets/icons/h-terminal.png %{buildroot}%{_datadir}/icons/hicolor/256x256/apps/h-terminal.png
-fi
+install -m 0644 %{_repo_root}/assets/branding/linux/hicolor/scalable/apps/h-terminal.svg %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/h-terminal.svg
+for sz in 16 24 32 48 64 128 256 512; do
+  mkdir -p %{buildroot}%{_datadir}/icons/hicolor/${sz}x${sz}/apps
+  install -m 0644 %{_repo_root}/assets/branding/linux/hicolor/${sz}x${sz}/apps/h-terminal.png %{buildroot}%{_datadir}/icons/hicolor/${sz}x${sz}/apps/h-terminal.png
+done
 install -m 0644 %{_repo_root}/packaging/linux/man/h-terminal.1 %{buildroot}%{_mandir}/man1/h-terminal.1
 
 %files
@@ -51,8 +52,7 @@ install -m 0644 %{_repo_root}/packaging/linux/man/h-terminal.1 %{buildroot}%{_ma
 %{_bindir}/h-terminal
 %{_datadir}/applications/h-terminal.desktop
 %{_datadir}/metainfo/io.github.hayderfuad.HTerminal.metainfo.xml
-%{_datadir}/icons/hicolor/scalable/apps/h-terminal.svg
-%{_datadir}/icons/hicolor/256x256/apps/h-terminal.png
+%{_datadir}/icons/hicolor/*/apps/h-terminal.*
 %{_mandir}/man1/h-terminal.1*
 
 %changelog

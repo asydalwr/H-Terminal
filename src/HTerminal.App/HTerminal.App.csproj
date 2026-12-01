@@ -5,12 +5,20 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>H-Terminal</AssemblyName>
     <RootNamespace>HTerminal.App</RootNamespace>
+    <ApplicationIcon>..\..\assets\branding\windows\h-terminal.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <PublishSingleFile>true</PublishSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
   </PropertyGroup>
+  <ItemGroup>
+    <Resource Include="..\..\assets\branding\windows\h-terminal.ico" Link="Assets\h-terminal.ico" />
+    <Resource Include="..\..\assets\branding\icons\h-terminal-256.png" Link="Assets\h-terminal-256.png" />
+    <Resource Include="..\..\assets\branding\logo\h-terminal-mark-transparent.png" Link="Assets\h-terminal-mark.png" />
+    <Resource Include="..\..\assets\branding\logo\h-terminal-logo-horizontal-transparent.png" Link="Assets\logo-horizontal-dark.png" />
+    <Resource Include="..\..\assets\branding\logo\h-terminal-logo-horizontal-light-transparent.png" Link="Assets\logo-horizontal-light.png" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\HTerminal.Core\HTerminal.Core.csproj" />
     <ProjectReference Include="..\HTerminal.Platform.Windows\HTerminal.Platform.Windows.csproj" />

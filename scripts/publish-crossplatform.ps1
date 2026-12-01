@@ -70,6 +70,10 @@ foreach ($rid in @("linux-x64", "linux-arm64")) {
         $dp = Join-Path $RepoRoot $doc
         if (Test-Path $dp) { Copy-Item $dp $stageDir -Force }
     }
+    foreach ($assetRel in @("assets\icons\h-terminal.png", "assets\icons\h-terminal.svg", "assets\linux\h-terminal.desktop")) {
+        $ap = Join-Path $RepoRoot $assetRel
+        if (Test-Path $ap) { Copy-Item $ap $stageDir -Force }
+    }
 
     $tarFile = Join-Path $LinuxPortDir.FullName "h-terminal-$Version-$rid.tar.gz"
     if (Get-Command tar -ErrorAction SilentlyContinue) {
@@ -83,6 +87,7 @@ foreach ($rid in @("linux-x64", "linux-arm64")) {
 # Copy Linux packaging recipes & assets so CI/Linux users can produce .deb/.rpm/AppImage/Flatpak/Arch cleanly
 Copy-Item (Join-Path $RepoRoot "packaging\linux\*") $LinuxRecDir.FullName -Recurse -Force
 Copy-Item (Join-Path $RepoRoot "assets") (Join-Path $ReleaseRoot "linux\assets") -Recurse -Force
+Copy-Item (Join-Path $RepoRoot "assets\branding") (Join-Path $ReleaseRoot "branding") -Recurse -Force
 
 # Documentation bundle
 foreach ($doc in @(

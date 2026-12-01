@@ -29,6 +29,12 @@ public partial class SettingsWindow : Window
         HistoryService historyService)
     {
         InitializeComponent();
+        try
+        {
+            if (UriParser.IsKnownScheme("pack"))
+                Icon = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri("pack://application:,,,/Assets/h-terminal.ico"));
+        }
+        catch { }
         _settingsService = settingsService;
         _historyService = historyService;
         UpdatedSettings = SettingsService.Clone(current);

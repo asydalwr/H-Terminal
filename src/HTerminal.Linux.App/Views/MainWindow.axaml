@@ -13,9 +13,10 @@
     <Grid RowDefinitions="42,Auto,*,Auto,26">
       <!-- Row 0: Chrome & Tab Bar + Customizable Toolbar -->
       <Border x:Name="ChromeBar" Grid.Row="0" BorderThickness="0,0,0,1" Padding="8,4">
-        <Grid ColumnDefinitions="*,Auto">
-          <!-- Left: Scrollable Tabs + New Tab + Profile Selector -->
-          <Grid Grid.Column="0" ColumnDefinitions="*,Auto,Auto">
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <!-- Brand Mark + Scrollable Tabs + New Tab + Profile Selector -->
+          <Image Grid.Column="0" Source="/Assets/h-terminal.png" Width="20" Height="20" Margin="2,0,8,0" VerticalAlignment="Center" />
+          <Grid Grid.Column="1" ColumnDefinitions="*,Auto,Auto">
             <ScrollViewer Grid.Column="0" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
               <StackPanel x:Name="TabsPanel" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" />
             </ScrollViewer>
@@ -26,7 +27,7 @@
           </Grid>
 
           <!-- Right: Customizable Toolbar -->
-          <StackPanel x:Name="ToolbarPanel" Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+          <StackPanel x:Name="ToolbarPanel" Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
             <Button x:Name="BtnSearch" Content="بحث" ToolTip.Tip="بحث (Ctrl+F)" Click="ToggleSearch_Click" Padding="8,4" FontSize="12" />
             <Button x:Name="BtnPalette" Content="الأوامر" ToolTip.Tip="لوحة الأوامر (Ctrl+Shift+P)" Click="TogglePalette_Click" Padding="8,4" FontSize="12" />
             <Button x:Name="BtnSplitV" Content="تقسيم ↓" ToolTip.Tip="تقسيم أفقي (Alt+Shift+E)" Click="SplitVertical_Click" Padding="8,4" FontSize="12" />
