@@ -1,0 +1,275 @@
+<Window x:Class="HTerminal.App.Views.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="إعدادات H-Terminal"
+        Width="820" Height="680"
+        MinWidth="680" MinHeight="520"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource ThemeBackgroundBrush}"
+        Foreground="{DynamicResource ThemeForegroundBrush}">
+    <Window.Resources>
+        <Style TargetType="TabItem">
+            <Setter Property="Background" Value="{DynamicResource ThemeChromeBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource ThemeMutedBrush}"/>
+            <Setter Property="Padding" Value="14,8"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabItem">
+                        <Border x:Name="TabBd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{DynamicResource ThemeBorderBrush}"
+                                BorderThickness="0,0,0,2"
+                                Padding="{TemplateBinding Padding}"
+                                Margin="0,0,4,0"
+                                CornerRadius="6,6,0,0"
+                                Cursor="Hand">
+                            <ContentPresenter ContentSource="Header" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="TabBd" Property="Background" Value="{DynamicResource ThemeSurfaceBrush}"/>
+                                <Setter TargetName="TabBd" Property="BorderBrush" Value="{DynamicResource ThemeAccentBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource ThemeForegroundBrush}"/>
+                                <Setter Property="FontWeight" Value="SemiBold"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="TabBd" Property="Background" Value="{DynamicResource ThemeHoverBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <TabControl Grid.Row="0"
+                    Background="{DynamicResource ThemeSurfaceBrush}"
+                    Foreground="{DynamicResource ThemeForegroundBrush}"
+                    BorderBrush="{DynamicResource ThemeBorderBrush}">
+            <TabItem Header="المظهر والخطوط والسمات">
+                <ScrollViewer Padding="16">
+                    <StackPanel>
+                        <TextBlock Text="السمة النشطة (Theme):" FontWeight="SemiBold" Margin="0,4"/>
+                        <DockPanel Margin="0,0,0,10">
+                            <Button x:Name="DeleteCustomThemeBtn" DockPanel.Dock="Right" Content="حذف السمة المخصصة"
+                                    Style="{StaticResource FluentActionButton}" Margin="8,0,0,0" Click="DeleteCustomTheme_Click"/>
+                            <ComboBox x:Name="ThemeCombo" DisplayMemberPath="Name" SelectionChanged="ThemeCombo_SelectionChanged"/>
+                        </DockPanel>
+
+                        <Expander Header="إنشاء / تخصيص سمة جديدة (Custom Theme)" Foreground="{DynamicResource ThemeForegroundBrush}" Margin="0,0,0,12">
+                            <Border Background="{DynamicResource ThemeBackgroundBrush}" BorderBrush="{DynamicResource ThemeBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,6,0,0">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                                        <TextBlock Text="اسم السمة:" Margin="0,2"/>
+                                        <TextBox x:Name="CustomThemeNameBox" Text="سمة مخصصة" Padding="6,4" Margin="0,0,0,6"/>
+                                        <TextBlock Text="لون الخلفية (Background Hex):" Margin="0,2"/>
+                                        <TextBox x:Name="CustomThemeBgBox" Text="#0F172A" Padding="6,4" Margin="0,0,0,6"/>
+                                        <TextBlock Text="لون السطح (Surface Hex):" Margin="0,2"/>
+                                        <TextBox x:Name="CustomThemeSurfaceBox" Text="#1E293B" Padding="6,4" Margin="0,0,0,6"/>
+                                        <TextBlock Text="لون الشريط العلوي (Chrome Hex):" Margin="0,2"/>
+                                        <TextBox x:Name="CustomThemeChromeBox" Text="#090E1A" Padding="6,4"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Margin="8,0,0,0">
+                                        <TextBlock Text="لون النص (Foreground Hex):" Margin="0,2"/>
+                                        <TextBox x:Name="CustomThemeFgBox" Text="#F8FAFC" Padding="6,4" Margin="0,0,0,6"/>
+                                        <TextBlock Text="اللون المميز (Accent Hex):" Margin="0,2"/>
+                                        <TextBox x:Name="CustomThemeAccentBox" Text="#38BDF8" Padding="6,4" Margin="0,0,0,6"/>
+                                        <TextBlock Text="لون المؤشر (Cursor Hex):" Margin="0,2"/>
+                                        <TextBox x:Name="CustomThemeCursorBox" Text="#38BDF8" Padding="6,4" Margin="0,0,0,6"/>
+                                        <CheckBox x:Name="CustomThemeIsDarkCheck" Content="سمة داكنة (Dark Mode)" IsChecked="True" Foreground="{DynamicResource ThemeForegroundBrush}" Margin="0,6"/>
+                                        <Button Content="حفظ وتطبيق السمة المخصصة" Style="{StaticResource FluentPrimaryButton}" Margin="0,6,0,0" Click="SaveCustomTheme_Click"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </Expander>
+
+                        <TextBlock Text="مادة الخلفية (Windows 11 Acrylic / Mica):" FontWeight="SemiBold" Margin="0,4"/>
+                        <ComboBox x:Name="BackdropCombo" Margin="0,0,0,4"/>
+                        <TextBlock x:Name="OsBackdropHintText" FontSize="11" Foreground="{DynamicResource ThemeMutedBrush}" Margin="0,0,0,10"/>
+
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                                <TextBlock Text="خط الطرفية الأساسي (Font Family):" Margin="0,4"/>
+                                <ComboBox x:Name="FontFamilyCombo" IsEditable="True" SelectionChanged="FontPreview_Changed"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Margin="8,0,0,0">
+                                <TextBlock Text="خط العربية الاحتياطي (Arabic Fallback Font):" Margin="0,4"/>
+                                <ComboBox x:Name="ArabicFontCombo" IsEditable="True" SelectionChanged="FontPreview_Changed"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <Border Background="{DynamicResource ThemeBackgroundBrush}" BorderBrush="{DynamicResource ThemeBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="10" Margin="0,0,0,10">
+                            <TextBlock x:Name="FontPreviewText"
+                                       Text="معاينة الخط: مرحبا بالعالم | Hello 123 | C:\Users\Hayder\Desktop | السَّلَامُ عَلَيْكُمْ"
+                                       FontSize="14" TextWrapping="Wrap"/>
+                        </Border>
+
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                                <DockPanel>
+                                    <TextBlock x:Name="FontSizeValueText" DockPanel.Dock="Right" Text="14pt" Foreground="{DynamicResource ThemeMutedBrush}"/>
+                                    <TextBlock Text="حجم الخط (Font Size):"/>
+                                </DockPanel>
+                                <Slider x:Name="FontSizeSlider" Minimum="10" Maximum="32" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="FontSizeSlider_ValueChanged"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Margin="8,0,0,0">
+                                <DockPanel>
+                                    <TextBlock x:Name="LineHeightValueText" DockPanel.Dock="Right" Text="1.25x" Foreground="{DynamicResource ThemeMutedBrush}"/>
+                                    <TextBlock Text="تباعد الأسطر (Line Height):"/>
+                                </DockPanel>
+                                <Slider x:Name="LineHeightSlider" Minimum="1.0" Maximum="1.8" TickFrequency="0.05" IsSnapToTickEnabled="True" ValueChanged="LineHeightSlider_ValueChanged"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                                <TextBlock Text="شكل المؤشر (Cursor Shape):" Margin="0,4"/>
+                                <ComboBox x:Name="CursorShapeCombo"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Margin="8,0,0,0">
+                                <TextBlock Text="حجم سجل التمرير الخلفي (Scrollback Lines):" Margin="0,4"/>
+                                <TextBox x:Name="ScrollbackBox" Padding="6,4"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <TextBlock Text="شفافية الخلفية (Background Opacity):" Margin="0,4"/>
+                        <Slider x:Name="OpacitySlider" Minimum="0.4" Maximum="1.0" TickFrequency="0.05" Margin="0,0,0,10"/>
+
+                        <TextBlock Text="صورة خلفية مخصصة (اختياري):" Margin="0,4"/>
+                        <DockPanel Margin="0,0,0,8">
+                            <Button DockPanel.Dock="Right" Content="استعراض..." Style="{StaticResource FluentActionButton}" Margin="6,0,0,0" Click="BrowseBgImage_Click"/>
+                            <TextBox x:Name="BgImageBox" Padding="6,4"/>
+                        </DockPanel>
+                        <TextBlock Text="شفافية صورة الخلفية:" Margin="0,2"/>
+                        <Slider x:Name="BgImageOpacitySlider" Minimum="0.05" Maximum="0.85" TickFrequency="0.05"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="العربية والسلوك">
+                <StackPanel Margin="16">
+                    <CheckBox x:Name="ArabicShapingCheck" Content="تفعيل ربط وتشكيل الحروف العربية (Arabic Contextual Shaping + DirectWrite)" Foreground="{DynamicResource ThemeForegroundBrush}" Margin="0,7"/>
+                    <CheckBox x:Name="BidiCheck" Content="تفعيل محرك النصوص ثنائية الاتجاه (Unicode Bidi UAX #9)" Foreground="{DynamicResource ThemeForegroundBrush}" Margin="0,7"/>
+                    <CheckBox x:Name="CopyOnSelectCheck" Content="النسخ التلقائي عند التحديد (Copy on Select)" Foreground="{DynamicResource ThemeForegroundBrush}" Margin="0,7"/>
+                    <CheckBox x:Name="PasteWarningCheck" Content="تحذير أمان عند لصق نصوص متعددة الأسطر (Multi-line Paste Warning)" Foreground="{DynamicResource ThemeForegroundBrush}" Margin="0,7"/>
+                    <CheckBox x:Name="LargePasteWarningCheck" Content="تحذير أمان عند لصق نصوص كبيرة الحجم (Large Paste Warning)" Foreground="{DynamicResource ThemeForegroundBrush}" Margin="0,7"/>
+                    <CheckBox x:Name="ClickableUrlsCheck" Content="تفعيل الروابط القابلة للنقر (Ctrl+Click URLs &amp; OSC 8)" Foreground="{DynamicResource ThemeForegroundBrush}" Margin="0,7"/>
+                    <CheckBox x:Name="SuggestionsCheck" Content="عرض اقتراحات الأوامر من السجل المحلي (بدون تنفيذ تلقائي)" Foreground="{DynamicResource ThemeForegroundBrush}" Margin="0,7"/>
+                    <CheckBox x:Name="RestoreSessionCheck" Content="استعادة التبويبات واللوحات المقسمة عند إعادة التشغيل" Foreground="{DynamicResource ThemeForegroundBrush}" Margin="0,7"/>
+                    <Separator Margin="0,14"/>
+                    <Button Content="مسح سجل الأوامر المحلي الآن" Style="{StaticResource FluentActionButton}" HorizontalAlignment="Left" Click="ClearHistory_Click"/>
+                </StackPanel>
+            </TabItem>
+
+            <TabItem Header="مدير ملفات Shell">
+                <Grid Margin="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="230"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <DockPanel Grid.Column="0" Margin="0,0,12,0">
+                        <TextBlock DockPanel.Dock="Top" Text="ملفات Shell المتاحة:" FontWeight="Bold" Margin="0,0,0,6"/>
+                        <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                            <Button Content="تعيين كافتراضي ★" Style="{StaticResource FluentActionButton}" Margin="0,0,0,6" Click="SetDefaultProfile_Click"/>
+                            <Button Content="حذف الملف المخصص" Style="{StaticResource FluentActionButton}" Click="DeleteProfile_Click"/>
+                        </StackPanel>
+                        <ListBox x:Name="ProfilesList" DisplayMemberPath="Name"
+                                 Background="{DynamicResource ThemeBackgroundBrush}"
+                                 Foreground="{DynamicResource ThemeForegroundBrush}"
+                                 BorderBrush="{DynamicResource ThemeBorderBrush}"
+                                 SelectionChanged="ProfilesList_SelectionChanged"/>
+                    </DockPanel>
+
+                    <ScrollViewer Grid.Column="1">
+                        <StackPanel>
+                            <TextBlock Text="تفاصيل ملف Shell (إضافة أو تعديل):" FontWeight="Bold" Margin="0,0,0,8"/>
+                            <TextBlock Text="الاسم:" Margin="0,2"/>
+                            <TextBox x:Name="NewProfName" Margin="0,0,0,6" Padding="6,4"/>
+                            <TextBlock Text="المسار التنفيذي (Executable):" Margin="0,2"/>
+                            <DockPanel Margin="0,0,0,6">
+                                <Button DockPanel.Dock="Right" Content="استعراض..." Style="{StaticResource FluentActionButton}" Margin="6,0,0,0" Click="BrowseProfCmd_Click"/>
+                                <TextBox x:Name="NewProfCmd" Padding="6,4"/>
+                            </DockPanel>
+                            <TextBlock Text="المعاملات (Arguments):" Margin="0,2"/>
+                            <TextBox x:Name="NewProfArgs" Margin="0,0,0,6" Padding="6,4"/>
+                            <TextBlock Text="أمر بدء التشغيل التلقائي (Startup Command - اختياري):" Margin="0,2"/>
+                            <TextBox x:Name="NewProfStartupCmd" Margin="0,0,0,6" Padding="6,4"/>
+                            <TextBlock Text="مجلد العمل الابتدائي (Working Directory):" Margin="0,2"/>
+                            <DockPanel Margin="0,0,0,6">
+                                <Button DockPanel.Dock="Right" Content="مجلد..." Style="{StaticResource FluentActionButton}" Margin="6,0,0,0" Click="BrowseProfDir_Click"/>
+                                <TextBox x:Name="NewProfDir" Padding="6,4" Text="%USERPROFILE%"/>
+                            </DockPanel>
+                            <TextBlock Text="متغيرات البيئة (KEY=VALUE;KEY2=VALUE2):" Margin="0,2"/>
+                            <TextBox x:Name="NewProfEnv" Margin="0,0,0,10" Padding="6,4"/>
+                            <StackPanel Orientation="Horizontal">
+                                <Button Content="إضافة ملف جديد" Style="{StaticResource FluentPrimaryButton}" Margin="0,0,8,0" Click="AddProfile_Click"/>
+                                <Button Content="تحديث الملف المحدد" Style="{StaticResource FluentActionButton}" Click="UpdateProfile_Click"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </TabItem>
+
+            <TabItem Header="الاختصارات والنسخ الاحتياطي">
+                <Grid Margin="16">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Grid.Row="0" Text="مدير اختصارات لوحة المفاتيح (اختر إجراءً واضغط الاختصار الجديد):" FontWeight="Bold" Margin="0,0,0,8"/>
+
+                    <ListBox x:Name="ShortcutsList" Grid.Row="1"
+                             Background="{DynamicResource ThemeBackgroundBrush}"
+                             Foreground="{DynamicResource ThemeForegroundBrush}"
+                             BorderBrush="{DynamicResource ThemeBorderBrush}"
+                             SelectionChanged="ShortcutsList_SelectionChanged"/>
+
+                    <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,10,0,12">
+                        <TextBlock x:Name="ShortcutActionText" Text="الإجراء: —" Width="150" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                        <TextBox x:Name="ShortcutCaptureBox" Width="200" Padding="6,4" IsReadOnly="True"
+                                 ToolTip="اضغط هنا ثم اضغط مجموعة المفاتيح المطلوبة"
+                                 PreviewKeyDown="ShortcutCaptureBox_PreviewKeyDown"/>
+                        <Button Content="تطبيق الاختصار" Style="{StaticResource FluentActionButton}" Margin="8,0,0,0" Click="ApplyShortcut_Click"/>
+                        <Button Content="استعادة الافتراضي" Style="{StaticResource FluentActionButton}" Margin="8,0,0,0" Click="ResetShortcuts_Click"/>
+                    </StackPanel>
+
+                    <StackPanel Grid.Row="3" Orientation="Horizontal">
+                        <Button Content="تصدير الإعدادات (JSON)" Style="{StaticResource FluentActionButton}" Margin="0,0,10,0" Click="ExportSettings_Click"/>
+                        <Button Content="استيراد الإعدادات (JSON)" Style="{StaticResource FluentActionButton}" Click="ImportSettings_Click"/>
+                    </StackPanel>
+                </Grid>
+            </TabItem>
+        </TabControl>
+
+        <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <Button Content="إلغاء" Width="95" Style="{StaticResource FluentActionButton}" Margin="0,0,8,0" Click="Cancel_Click"/>
+            <Button Content="حفظ وتطبيق" Width="120" Style="{StaticResource FluentPrimaryButton}" Click="Save_Click"/>
+        </StackPanel>
+    </Grid>
+</Window>

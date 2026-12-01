@@ -1,0 +1,10 @@
+bin/
+obj/
+dist/
+backup/
+release/
+*.user
+*.suo
+*.tmp
+.vs/
+TestResults/

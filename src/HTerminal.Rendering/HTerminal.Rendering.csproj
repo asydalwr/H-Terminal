@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>HTerminal.Rendering</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\HTerminal.Core\HTerminal.Core.csproj" />
+    <ProjectReference Include="..\HTerminal.Arabic\HTerminal.Arabic.csproj" />
+    <ProjectReference Include="..\HTerminal.Platform.Windows\HTerminal.Platform.Windows.csproj" />
+    <ProjectReference Include="..\HTerminal.Engine\HTerminal.Engine.csproj" />
+    <ProjectReference Include="..\HTerminal.Services\HTerminal.Services.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,147 @@
+<Window x:Class="HTerminal.App.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="H-Terminal"
+        Width="1280" Height="780"
+        MinWidth="640" MinHeight="420"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource ThemeBackgroundBrush}"
+        Foreground="{DynamicResource ThemeForegroundBrush}"
+        PreviewKeyDown="Window_PreviewKeyDown"
+        Closing="Window_Closing">
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="42" ResizeBorderThickness="6" CornerRadius="8" GlassFrameThickness="-1"/>
+    </WindowChrome.WindowChrome>
+
+    <Grid x:Name="RootGrid">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="44"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="28"/>
+        </Grid.RowDefinitions>
+
+        <Border x:Name="ChromeBar" Grid.Row="0"
+                Background="{DynamicResource ThemeChromeBrush}"
+                BorderBrush="{DynamicResource ThemeBorderBrush}"
+                BorderThickness="0,0,0,1" Padding="8,4,4,0">
+            <DockPanel LastChildFill="True">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True">
+                    <Button Content="🔍" ToolTip="بحث في الطرفية" Style="{StaticResource FluentIconButton}" Click="ToggleSearch_Click"/>
+                    <Button Content="⌘" ToolTip="لوحة الأوامر" Style="{StaticResource FluentIconButton}" Click="ToggleCommandPalette_Click"/>
+                    <Button Content="◫" ToolTip="تقسيم عمودي" Style="{StaticResource FluentIconButton}" Click="SplitVertical_Click"/>
+                    <Button Content="⬓" ToolTip="تقسيم أفقي" Style="{StaticResource FluentIconButton}" Click="SplitHorizontal_Click"/>
+                    <Button Content="⚙" ToolTip="الإعدادات" Style="{StaticResource FluentIconButton}" Click="OpenSettings_Click"/>
+                    <Rectangle Width="1" Height="18" Fill="{DynamicResource ThemeBorderBrush}" Margin="6,0"/>
+                    <Button Content="—" Width="38" Style="{StaticResource FluentIconButton}" Click="Minimize_Click"/>
+                    <Button x:Name="MaxRestoreBtn" Content="☐" Width="38" Style="{StaticResource FluentIconButton}" Click="MaximizeRestore_Click"/>
+                    <Button Content="✕" Width="40" Style="{StaticResource FluentIconButton}" Click="CloseWindow_Click"/>
+                </StackPanel>
+
+                <DockPanel LastChildFill="True" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True">
+                    <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="H-Terminal" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource ThemeAccentBrush}" VerticalAlignment="Center" Margin="4,0,10,0"/>
+                    </StackPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0,8,0">
+                        <Button Content="＋" ToolTip="تبويب جديد (Shell الافتراضي)" Style="{StaticResource FluentIconButton}" Click="NewTabDefault_Click"/>
+                        <Button x:Name="ProfileDropdownBtn" Content="⌄" ToolTip="اختيار ملف Shell لفتح تبويب جديد" Padding="6,4" Style="{StaticResource FluentIconButton}" Click="OpenProfileMenu_Click"/>
+                    </StackPanel>
+                    <ScrollViewer x:Name="TabsScrollViewer" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                        <StackPanel x:Name="TabsPanel" Orientation="Horizontal"/>
+                    </ScrollViewer>
+                </DockPanel>
+            </DockPanel>
+        </Border>
+
+        <Border x:Name="SearchBar" Grid.Row="1" Visibility="Collapsed"
+                Background="{DynamicResource ThemeSurfaceBrush}"
+                BorderBrush="{DynamicResource ThemeBorderBrush}"
+                BorderThickness="0,0,0,1" Padding="10,6">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="بحث في الطرفية:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <TextBox x:Name="SearchInput" Width="260" Padding="6,4"
+                         Background="{DynamicResource ThemeBackgroundBrush}"
+                         Foreground="{DynamicResource ThemeForegroundBrush}"
+                         CaretBrush="{DynamicResource ThemeForegroundBrush}"
+                         BorderBrush="{DynamicResource ThemeAccentBrush}"
+                         TextChanged="SearchInput_TextChanged" KeyDown="SearchInput_KeyDown"/>
+                <CheckBox x:Name="SearchCaseCheck" Content="Aa" ToolTip="مطابقة حالة الأحرف"
+                          Foreground="{DynamicResource ThemeForegroundBrush}"
+                          VerticalAlignment="Center" Margin="8,0,4,0"
+                          Checked="SearchCaseCheck_Changed" Unchecked="SearchCaseCheck_Changed"/>
+                <TextBlock x:Name="SearchCountText" Text="0 / 0" VerticalAlignment="Center" Margin="10,0" Foreground="{DynamicResource ThemeMutedBrush}"/>
+                <Button Content="السابق ▲" Style="{StaticResource FluentIconButton}" Click="SearchPrev_Click"/>
+                <Button Content="التالي ▼" Style="{StaticResource FluentIconButton}" Click="SearchNext_Click"/>
+                <Button Content="✕" Style="{StaticResource FluentIconButton}" Margin="8,0,0,0" Click="CloseSearch_Click"/>
+            </StackPanel>
+        </Border>
+
+        <Grid Grid.Row="2">
+            <ContentControl x:Name="WorkspaceHost"/>
+
+            <Border x:Name="CommandPaletteOverlay" Visibility="Collapsed" VerticalAlignment="Top" HorizontalAlignment="Center"
+                    Width="580" Margin="0,24,0,0"
+                    Background="{DynamicResource ThemeSurfaceBrush}"
+                    BorderBrush="{DynamicResource ThemeAccentBrush}"
+                    BorderThickness="1.5" CornerRadius="10" Padding="12">
+                <StackPanel>
+                    <TextBlock Text="لوحة الأوامر — Command Palette" FontSize="11" Foreground="{DynamicResource ThemeMutedBrush}" Margin="0,0,0,6"/>
+                    <TextBox x:Name="PaletteFilterInput" Padding="8,6" FontSize="14"
+                             Background="{DynamicResource ThemeBackgroundBrush}"
+                             Foreground="{DynamicResource ThemeForegroundBrush}"
+                             CaretBrush="{DynamicResource ThemeForegroundBrush}"
+                             BorderBrush="{DynamicResource ThemeBorderBrush}"
+                             TextChanged="PaletteFilterInput_TextChanged" KeyDown="PaletteFilterInput_KeyDown"/>
+                    <ListBox x:Name="PaletteList" MaxHeight="300" Margin="0,8,0,0" Background="Transparent" BorderThickness="0"
+                             Foreground="{DynamicResource ThemeForegroundBrush}" MouseDoubleClick="PaletteList_MouseDoubleClick"/>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <Border x:Name="CommandAssistBar" Grid.Row="3"
+                Background="{DynamicResource ThemeSurfaceBrush}"
+                BorderBrush="{DynamicResource ThemeBorderBrush}"
+                BorderThickness="0,1,0,0" Padding="10,5">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="أمر سريع ❯" Foreground="{DynamicResource ThemeAccentBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <StackPanel Grid.Column="1">
+                    <TextBox x:Name="QuickCommandInput" Padding="6,4"
+                             Background="{DynamicResource ThemeChromeBrush}"
+                             Foreground="{DynamicResource ThemeForegroundBrush}"
+                             CaretBrush="{DynamicResource ThemeForegroundBrush}"
+                             BorderBrush="{DynamicResource ThemeBorderBrush}"
+                             TextChanged="QuickCommandInput_TextChanged" KeyDown="QuickCommandInput_KeyDown"/>
+                    <StackPanel x:Name="SuggestionsPanel" Orientation="Horizontal" Margin="0,4,0,0"/>
+                </StackPanel>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="8,0,0,0" VerticalAlignment="Top">
+                    <Button Content="إرسال" Padding="12,4" Style="{StaticResource FluentIconButton}" Click="SendQuickCommand_Click"/>
+                    <Button Content="Ctrl+C" ToolTip="إرسال إشارة المقاطعة Ctrl+C" Style="{StaticResource FluentIconButton}" Click="SendCtrlC_Click"/>
+                    <Button Content="مسح" ToolTip="مسح شاشة الطرفية" Style="{StaticResource FluentIconButton}" Click="ClearTerminal_Click"/>
+                    <Button Content="تصدير" ToolTip="تصدير مخرجات الجلسة" Style="{StaticResource FluentIconButton}" Click="ExportOutput_Click"/>
+                    <Button Content="إيقاف" ToolTip="إيقاف العملية العالقة" Foreground="#F87171" Style="{StaticResource FluentIconButton}" Click="KillStuckSession_Click"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <Border x:Name="StatusBar" Grid.Row="4"
+                Background="{DynamicResource ThemeChromeBrush}"
+                BorderBrush="{DynamicResource ThemeBorderBrush}"
+                BorderThickness="0,1,0,0" Padding="12,0">
+            <DockPanel LastChildFill="False">
+                <TextBlock x:Name="StatusProfileText" DockPanel.Dock="Left" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource ThemeMutedBrush}" Margin="0,0,14,0"/>
+                <TextBlock x:Name="StatusOsText" DockPanel.Dock="Left" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource ThemeAccentBrush}" Margin="0,0,14,0"/>
+                <TextBlock x:Name="StatusArabicText" DockPanel.Dock="Left" VerticalAlignment="Center" FontSize="12" Foreground="#22C55E" Margin="0,0,14,0"/>
+                <TextBlock x:Name="StatusCwdText" DockPanel.Dock="Left" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource ThemeMutedBrush}" MaxWidth="360" TextTrimming="CharacterEllipsis"/>
+
+                <TextBlock x:Name="StatusGridText" DockPanel.Dock="Right" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource ThemeMutedBrush}" Margin="16,0,0,0"/>
+                <TextBlock x:Name="StatusZoomText" DockPanel.Dock="Right" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource ThemeMutedBrush}"/>
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>
