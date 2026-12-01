@@ -250,6 +250,12 @@ public sealed unsafe class LinuxPtyProcess : ITerminalPtyProcess
         return null;
     }
 
+    public static int DecodeWaitExitCode(int status)
+    {
+        int termSig = status & 0x7F;
+        return termSig == 0 ? (status >> 8) & 0xFF : 128 + termSig;
+    }
+
     private static string ResolveWorkingDirectory(string? rawDir)
     {
         string home = AppPaths.GetDefaultHomeDirectory();

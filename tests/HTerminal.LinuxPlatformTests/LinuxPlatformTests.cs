@@ -134,13 +134,13 @@ public sealed class LinuxDistroAndShellTests
     public void WaitStatusDecoder_HandlesNormalExitAndPosixSignals()
     {
         // Exit code 0 -> wait status 0
-        Assert.Equal(0, LinuxNativeMethods.DecodeWaitExitCode(0));
+        Assert.Equal(0, LinuxPtyProcess.DecodeWaitExitCode(0));
         // Exit code 42 -> (42 << 8)
-        Assert.Equal(42, LinuxNativeMethods.DecodeWaitExitCode(42 << 8));
+        Assert.Equal(42, LinuxPtyProcess.DecodeWaitExitCode(42 << 8));
         // Terminated by SIGTERM (15) -> 128 + 15 = 143
-        Assert.Equal(143, LinuxNativeMethods.DecodeWaitExitCode(15));
+        Assert.Equal(143, LinuxPtyProcess.DecodeWaitExitCode(15));
         // Terminated by SIGKILL (9) -> 128 + 9 = 137
-        Assert.Equal(137, LinuxNativeMethods.DecodeWaitExitCode(9));
+        Assert.Equal(137, LinuxPtyProcess.DecodeWaitExitCode(9));
     }
 
     [LinuxOnlyFact]

@@ -1,0 +1,88 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="HTerminal.Linux.App.Views.MainWindow"
+        Title="H-Terminal"
+        Width="1160"
+        Height="740"
+        MinWidth="680"
+        MinHeight="420"
+        TransparencyLevelHint="AcrylicBlur,Blur,Transparent"
+        Background="Transparent">
+  <Border x:Name="RootBorder" CornerRadius="8" BorderThickness="1">
+    <Grid RowDefinitions="42,Auto,*,Auto,26">
+      <!-- Row 0: Chrome & Tab Bar + Customizable Toolbar -->
+      <Border x:Name="ChromeBar" Grid.Row="0" BorderThickness="0,0,0,1" Padding="8,4">
+        <Grid ColumnDefinitions="*,Auto">
+          <!-- Left: Scrollable Tabs + New Tab + Profile Selector -->
+          <Grid Grid.Column="0" ColumnDefinitions="*,Auto,Auto">
+            <ScrollViewer Grid.Column="0" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+              <StackPanel x:Name="TabsPanel" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" />
+            </ScrollViewer>
+            <Button x:Name="NewTabButton" Grid.Column="1" Content="+" ToolTip.Tip="تبويب جديد (Ctrl+Shift+T)"
+                    Click="NewTabButton_Click" Padding="9,4" Margin="6,0,2,0" FontSize="15" FontWeight="Bold" />
+            <Button x:Name="ProfileDropdownButton" Grid.Column="2" Content="▾" ToolTip.Tip="اختيار ملف Shell"
+                    Click="ProfileDropdownButton_Click" Padding="7,4" Margin="0,0,6,0" />
+          </Grid>
+
+          <!-- Right: Customizable Toolbar -->
+          <StackPanel x:Name="ToolbarPanel" Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+            <Button x:Name="BtnSearch" Content="بحث" ToolTip.Tip="بحث (Ctrl+F)" Click="ToggleSearch_Click" Padding="8,4" FontSize="12" />
+            <Button x:Name="BtnPalette" Content="الأوامر" ToolTip.Tip="لوحة الأوامر (Ctrl+Shift+P)" Click="TogglePalette_Click" Padding="8,4" FontSize="12" />
+            <Button x:Name="BtnSplitV" Content="تقسيم ↓" ToolTip.Tip="تقسيم أفقي (Alt+Shift+E)" Click="SplitVertical_Click" Padding="8,4" FontSize="12" />
+            <Button x:Name="BtnSplitH" Content="تقسيم →" ToolTip.Tip="تقسيم عمودي (Alt+Shift+D)" Click="SplitHorizontal_Click" Padding="8,4" FontSize="12" />
+            <Button x:Name="BtnNewWindow" Content="نافذة +" ToolTip.Tip="نافذة جديدة (Ctrl+Shift+N)" Click="NewWindow_Click" Padding="8,4" FontSize="12" />
+            <Button x:Name="BtnSettings" Content="الإعدادات" ToolTip.Tip="الإعدادات (Ctrl+,)" Click="OpenSettings_Click" Padding="8,4" FontSize="12" />
+            <Button x:Name="BtnAbout" Content="حول" ToolTip.Tip="حول H-Terminal" Click="OpenAbout_Click" Padding="8,4" FontSize="12" />
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <!-- Row 1: Search Bar (Collapsible) -->
+      <Border x:Name="SearchBar" Grid.Row="1" IsVisible="False" BorderThickness="0,0,0,1" Padding="10,6">
+        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+          <TextBlock Text="بحث:" VerticalAlignment="Center" FontSize="12.5" />
+          <TextBox x:Name="SearchInputBox" Width="260" PlaceholderText="اكتب نصاً عربياً أو إنجليزياً للبحث..."
+                   TextChanged="SearchInputBox_TextChanged" KeyDown="SearchInputBox_KeyDown" />
+          <Button Content="السابق" Click="SearchPrev_Click" Padding="8,4" FontSize="12" />
+          <Button Content="التالي" Click="SearchNext_Click" Padding="8,4" FontSize="12" />
+          <TextBlock x:Name="SearchCountText" Text="0/0" VerticalAlignment="Center" FontSize="12" MinWidth="44" />
+          <Button Content="✕" Click="CloseSearch_Click" Padding="7,4" FontSize="12" />
+        </StackPanel>
+      </Border>
+
+      <!-- Row 2: Terminal Split-Pane Workspace + Command Palette Overlay -->
+      <Grid Grid.Row="2">
+        <Grid x:Name="WorkspaceHost" />
+
+        <Border x:Name="PaletteOverlay" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Top"
+                Margin="0,24,0,0" Width="560" MaxHeight="380" CornerRadius="10" BorderThickness="1"
+                Padding="12" BoxShadow="0 12 36 0 #99000000">
+          <Grid RowDefinitions="Auto,*">
+            <TextBox x:Name="PaletteFilterBox" Grid.Row="0" PlaceholderText="ابحث عن أمر أو إضافة (Ctrl+Shift+P)..."
+                     TextChanged="PaletteFilterBox_TextChanged" KeyDown="PaletteFilterBox_KeyDown" />
+            <ListBox x:Name="PaletteCommandsList" Grid.Row="1" Margin="0,8,0,0" MaxHeight="290"
+                     DoubleTapped="PaletteCommandsList_DoubleTapped" KeyDown="PaletteCommandsList_KeyDown" />
+          </Grid>
+        </Border>
+      </Grid>
+
+      <!-- Row 3: Command Assist Bar -->
+      <Border x:Name="CommandAssistBar" Grid.Row="3" IsVisible="False" BorderThickness="0,1,0,0" Padding="10,3">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <TextBlock Text="اقتراحات الأوامر:" FontSize="11.5" VerticalAlignment="Center" Opacity="0.75" />
+          <StackPanel x:Name="SuggestionsPanel" Orientation="Horizontal" Spacing="6" />
+        </StackPanel>
+      </Border>
+
+      <!-- Row 4: Status Bar -->
+      <Border x:Name="StatusBar" Grid.Row="4" BorderThickness="0,1,0,0" Padding="10,2">
+        <Grid ColumnDefinitions="*,Auto,Auto,Auto">
+          <TextBlock x:Name="StatusMessageText" Grid.Column="0" FontSize="11.5" VerticalAlignment="Center" />
+          <TextBlock x:Name="DimensionsStatusText" Grid.Column="1" FontSize="11.5" VerticalAlignment="Center" Margin="14,0" />
+          <TextBlock x:Name="PlatformStatusText" Grid.Column="2" FontSize="11.5" VerticalAlignment="Center" Margin="14,0" />
+          <TextBlock x:Name="VersionStatusText" Grid.Column="3" FontSize="11.5" VerticalAlignment="Center" />
+        </Grid>
+      </Border>
+    </Grid>
+  </Border>
+</Window>

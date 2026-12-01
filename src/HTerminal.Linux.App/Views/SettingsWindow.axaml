@@ -1,0 +1,157 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="HTerminal.Linux.App.Views.SettingsWindow"
+        Title="إعدادات H-Terminal"
+        Width="780"
+        Height="600"
+        WindowStartupLocation="CenterOwner">
+  <Grid Margin="16" RowDefinitions="*,Auto">
+    <TabControl Grid.Row="0">
+      <!-- 1. Appearance, Fonts, Themes -->
+      <TabItem Header="المظهر والخطوط والسمات">
+        <ScrollViewer Padding="12">
+          <StackPanel Spacing="12">
+            <TextBlock Text="السمة اللونية النشطة (Theme):" FontWeight="SemiBold" />
+            <ComboBox x:Name="ThemeCombo" HorizontalAlignment="Stretch" />
+
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+              <StackPanel Grid.Column="0" Spacing="6">
+                <TextBlock Text="الخط الأساسي (Monospace):" />
+                <TextBox x:Name="FontFamilyBox" />
+              </StackPanel>
+              <StackPanel Grid.Column="1" Spacing="6">
+                <TextBlock Text="الخط العربي البديل (HarfBuzz Fallback):" />
+                <TextBox x:Name="ArabicFontBox" />
+              </StackPanel>
+            </Grid>
+
+            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="12">
+              <StackPanel Grid.Column="0" Spacing="6">
+                <TextBlock Text="حجم الخط:" />
+                <NumericUpDown x:Name="FontSizeBox" Minimum="8" Maximum="36" Increment="1" />
+              </StackPanel>
+              <StackPanel Grid.Column="1" Spacing="6">
+                <TextBlock Text="تباعد الأسطر (Line Height):" />
+                <NumericUpDown x:Name="LineHeightBox" Minimum="1.0" Maximum="2.0" Increment="0.05" FormatString="0.00" />
+              </StackPanel>
+              <StackPanel Grid.Column="2" Spacing="6">
+                <TextBlock Text="شكل المؤشر:" />
+                <ComboBox x:Name="CursorShapeCombo" HorizontalAlignment="Stretch" />
+              </StackPanel>
+            </Grid>
+
+            <StackPanel Spacing="4">
+              <TextBlock x:Name="OpacityLabel" Text="شفافية الخلفية:" />
+              <Slider x:Name="OpacitySlider" Minimum="0.45" Maximum="1.0" TickFrequency="0.05" />
+            </StackPanel>
+
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+              <StackPanel Grid.Column="0" Spacing="4">
+                <TextBlock Text="مسار صورة الخلفية (اختياري):" />
+                <TextBox x:Name="BgImagePathBox" />
+              </StackPanel>
+              <Button Grid.Column="1" Content="تصفح..." Click="BrowseBgImage_Click" VerticalAlignment="Bottom" Padding="12,7" />
+            </Grid>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <!-- 2. Arabic & Behavior -->
+      <TabItem Header="العربية والسلوك والأمان">
+        <ScrollViewer Padding="12">
+          <StackPanel Spacing="10">
+            <CheckBox x:Name="EnableArabicShapingCheck" Content="تفعيل التشكيل العربي عبر HarfBuzz OpenType (GPOS/GSUB)" />
+            <CheckBox x:Name="EnableBidiCheck" Content="تفعيل خوارزمية الاتجاه الثنائي (Unicode Bidirectional Algorithm)" />
+            <CheckBox x:Name="CopyOnSelectCheck" Content="نسخ النص تلقائياً عند التحديد بالماوس (Copy on Select)" />
+            <CheckBox x:Name="WarnMultiLinePasteCheck" Content="تحذير أمان قبل لصق نصوص متعددة الأسطر" />
+            <CheckBox x:Name="WarnLargePasteCheck" Content="تحذير أمان قبل لصق نصوص كبيرة الحجم" />
+            <CheckBox x:Name="ClickableUrlsCheck" Content="تمكين فتح الروابط عبر Ctrl+Click" />
+            <CheckBox x:Name="CommandSuggestionsCheck" Content="تمكين شريط اقتراحات الأوامر التاريخية" />
+            <CheckBox x:Name="RestoreSessionCheck" Content="استعادة التبويبات والتقسيمات السابقة تلقائياً عند التشغيل" />
+
+            <StackPanel Spacing="4" Margin="0,6,0,0">
+              <TextBlock Text="عدد أسطر سجل التمرير الخلفي (Scrollback Lines):" />
+              <NumericUpDown x:Name="ScrollbackBox" Minimum="500" Maximum="100000" Increment="1000" Width="220" HorizontalAlignment="Left" />
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <!-- 3. Shell Profiles -->
+      <TabItem Header="مدير ملفات Shell">
+        <Grid Margin="10" ColumnDefinitions="230,*" ColumnSpacing="14">
+          <Grid Grid.Column="0" RowDefinitions="*,Auto,Auto">
+            <ListBox x:Name="ProfilesList" Grid.Row="0" SelectionChanged="ProfilesList_SelectionChanged" />
+            <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="6" Margin="0,8,0,0">
+              <Button Content="إضافة" Click="AddProfile_Click" Padding="10,5" />
+              <Button Content="حذف" Click="DeleteProfile_Click" Padding="10,5" />
+              <Button Content="افتراضي" Click="SetDefaultProfile_Click" Padding="10,5" />
+            </StackPanel>
+            <Button Grid.Row="2" Content="إعادة اكتشاف Shells" Click="RediscoverShells_Click" Margin="0,6,0,0" HorizontalAlignment="Stretch" />
+          </Grid>
+
+          <ScrollViewer Grid.Column="1">
+            <StackPanel Spacing="10">
+              <TextBlock Text="اسم الملف التعريفي:" />
+              <TextBox x:Name="ProfileNameBox" />
+              <TextBlock Text="المسار التنفيذي (CommandLine):" />
+              <TextBox x:Name="ProfileCommandBox" />
+              <TextBlock Text="المعاملات (Arguments):" />
+              <TextBox x:Name="ProfileArgsBox" />
+              <TextBlock Text="مجلد العمل الابتدائي (WorkingDirectory):" />
+              <TextBox x:Name="ProfileWorkDirBox" />
+              <TextBlock Text="الأيقونة المختصرة (IconGlyph):" />
+              <TextBox x:Name="ProfileIconBox" Width="120" HorizontalAlignment="Left" />
+              <Button Content="تحديث الملف المحدد" Click="ApplyProfileEdits_Click" HorizontalAlignment="Left" Padding="14,7" />
+            </StackPanel>
+          </ScrollViewer>
+        </Grid>
+      </TabItem>
+
+      <!-- 4. Shortcuts, Toolbar & Backup -->
+      <TabItem Header="الاختصارات وشريط الأدوات والنسخ الاحتياطي">
+        <ScrollViewer Padding="12">
+          <StackPanel Spacing="14">
+            <TextBlock Text="تخصيص أزرار شريط الأدوات الظاهرة (Toolbar Customization):" FontWeight="SemiBold" />
+            <WrapPanel Orientation="Horizontal">
+              <CheckBox x:Name="TbSearchCheck" Content="بحث" Margin="0,0,14,6" />
+              <CheckBox x:Name="TbPaletteCheck" Content="لوحة الأوامر" Margin="0,0,14,6" />
+              <CheckBox x:Name="TbSplitVCheck" Content="تقسيم أفقي" Margin="0,0,14,6" />
+              <CheckBox x:Name="TbSplitHCheck" Content="تقسيم عمودي" Margin="0,0,14,6" />
+              <CheckBox x:Name="TbNewWindowCheck" Content="نافذة جديدة" Margin="0,0,14,6" />
+              <CheckBox x:Name="TbSettingsCheck" Content="الإعدادات" Margin="0,0,14,6" />
+              <CheckBox x:Name="TbAboutCheck" Content="حول" Margin="0,0,14,6" />
+            </WrapPanel>
+
+            <Separator />
+            <TextBlock Text="اختصارات لوحة المفاتيح النشطة:" FontWeight="SemiBold" />
+            <TextBox x:Name="KeyBindingsBox" Height="160" AcceptsReturn="True" IsReadOnly="True" TextWrapping="Wrap" />
+
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <Button Content="تصدير الإعدادات JSON" Click="ExportSettings_Click" Padding="12,7" />
+              <Button Content="استيراد الإعدادات JSON" Click="ImportSettings_Click" Padding="12,7" />
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <!-- 5. Diagnostics & Plugins -->
+      <TabItem Header="التشخيص والإضافات">
+        <ScrollViewer Padding="12">
+          <StackPanel Spacing="12">
+            <TextBlock Text="تقرير بيئة التشغيل الفعلي:" FontWeight="SemiBold" />
+            <TextBox x:Name="DiagnosticsReportBox" Height="140" AcceptsReturn="True" IsReadOnly="True" TextWrapping="Wrap" />
+            <TextBlock Text="الإضافات المحملة (Plugins):" FontWeight="SemiBold" />
+            <TextBox x:Name="PluginsListBox" Height="170" AcceptsReturn="True" IsReadOnly="True" TextWrapping="Wrap" />
+            <TextBlock x:Name="PathsInfoText" FontSize="12" TextWrapping="Wrap" />
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+    </TabControl>
+
+    <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10" Margin="0,12,0,0">
+      <Button Content="حفظ وإغلاق" Click="SaveButton_Click" Padding="16,7" Classes="accent" />
+      <Button Content="إلغاء" Click="CancelButton_Click" Padding="14,7" />
+    </StackPanel>
+  </Grid>
+</Window>

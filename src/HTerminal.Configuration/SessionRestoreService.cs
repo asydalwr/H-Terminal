@@ -19,6 +19,7 @@ public sealed class SavedTabState
     public string Title { get; set; } = string.Empty;
     public string ProfileId { get; set; } = string.Empty;
     public string WorkingDirectory { get; set; } = "%USERPROFILE%";
+    public bool IsPinned { get; set; }
     public SavedPaneState? RootPane { get; set; }
 }
 

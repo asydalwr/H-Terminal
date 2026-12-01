@@ -1,0 +1,51 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="HTerminal.Linux.App.Views.AboutWindow"
+        Title="حول H-Terminal"
+        Width="600"
+        Height="560"
+        WindowStartupLocation="CenterOwner"
+        CanResize="False">
+  <Grid Margin="20" RowDefinitions="Auto,*,Auto">
+    <Border Grid.Row="0" Padding="18" CornerRadius="10" Background="#1B1F2A" BorderBrush="#2A3142" BorderThickness="1">
+      <StackPanel Spacing="6">
+        <TextBlock Text="H-Terminal" FontSize="26" FontWeight="Bold" Foreground="#F8FAFC" />
+        <TextBlock Text="A Modern Cross-Platform Terminal Emulator" FontSize="14" Foreground="#60A5FA" />
+        <TextBlock x:Name="VersionText" FontSize="13" Foreground="#CBD5E1" />
+      </StackPanel>
+    </Border>
+
+    <ScrollViewer Grid.Row="1" Margin="0,14,0,14">
+      <StackPanel Spacing="12">
+        <Border Padding="14" CornerRadius="8" Background="#151923" BorderBrush="#2A3142" BorderThickness="1">
+          <StackPanel Spacing="6">
+            <TextBlock Text="معلومات المطور والحقوق الفكرية" FontSize="14" FontWeight="SemiBold" Foreground="#F8FAFC" />
+            <TextBlock x:Name="DeveloperText" FontSize="13" Foreground="#E2E8F0" />
+            <TextBlock x:Name="PhoneText" FontSize="13" Foreground="#94A3B8" />
+            <TextBlock x:Name="CopyrightText" FontSize="13" Foreground="#F59E0B" FontWeight="Medium" />
+          </StackPanel>
+        </Border>
+
+        <Border Padding="14" CornerRadius="8" Background="#151923" BorderBrush="#2A3142" BorderThickness="1">
+          <StackPanel Spacing="6">
+            <TextBlock Text="تشخيص البيئة والنظام الحالي" FontSize="14" FontWeight="SemiBold" Foreground="#F8FAFC" />
+            <TextBlock x:Name="PlatformInfoText" FontSize="12.5" Foreground="#CBD5E1" TextWrapping="Wrap" LineHeight="20" />
+          </StackPanel>
+        </Border>
+
+        <Border Padding="14" CornerRadius="8" Background="#151923" BorderBrush="#2A3142" BorderThickness="1">
+          <StackPanel Spacing="6">
+            <TextBlock Text="إشعارات الطرف الثالث والتراخيص (Third-Party Notices)" FontSize="14" FontWeight="SemiBold" Foreground="#F8FAFC" />
+            <TextBlock x:Name="NoticesSummaryText" FontSize="12" Foreground="#94A3B8" TextWrapping="Wrap"
+                       Text="يعتمد هذا التطبيق على مكتبات مفتوحة المصدر (MIT): .NET 8 Runtime، Avalonia UI (12.2.0)، SkiaSharp، HarfBuzzSharp، وxUnit للاختبارات. جميع الحقوق لهذه المكتبات محفوظة لمالكيها الأصليين." />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+
+    <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
+      <Button Content="عرض نص التراخيص الكامل" Click="ViewNoticesButton_Click" Padding="12,7" />
+      <Button Content="إغلاق" Click="CloseButton_Click" Padding="18,7" Classes="accent" />
+    </StackPanel>
+  </Grid>
+</Window>
