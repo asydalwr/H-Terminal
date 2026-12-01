@@ -1,18 +1,39 @@
-# H-Terminal — Advanced Arabic-First Windows Terminal Emulator
+# H-Terminal
 
-**H-Terminal** is a native Windows terminal emulator built with **C# / .NET 8 LTS**, **WPF + DirectWrite (`dwrite.dll` / `TextFormatter`)**, and **Windows Pseudo Console (ConPTY)**, engineered with a dedicated 5-stage **Arabic Bidirectional & Contextual Shaping Engine**.
+**A Modern Cross-Platform Terminal Emulator** — [النسخة العربية (README_AR.md)](./README_AR.md)
 
-## Key Features
-- **Real ConPTY Engine**: Launches native Windows shells (PowerShell 7+, Windows PowerShell 5.1, CMD, Git Bash, WSL distros) with automatic shell discovery, `STARTF_USESTDHANDLES` isolation, Job Object process-tree teardown, `Ctrl+C`/`Ctrl+Break`, and pipe fallback.
-- **Arabic-First Rendering & DirectWrite**: Strict separation of Logical Text, Cell Storage, UAX #9 Bidi Layout (including W2, N0 paired brackets, cluster-safe L2, path/URL isolation), Contextual Shaping, and DirectWrite GSUB/GPOS OpenType rendering. Copy/paste always preserves exact logical text.
-- **Modular VT500 State Machine**: Streaming, fragmentation-safe parser supporting 16/256/True Color (including ISO colon SGR), Alternate Screen Buffer, Scroll Regions, ICH/DCH/ECH/IL/DL/REP/DSR/DA, DEC Line Drawing, OSC 0/2/7/8/9;9, Application Cursor Keys, SGR Mouse, and Bracketed Paste.
-- **Modern Fluent UI**: Dynamic theme engine (Dark, Light, OLED Black, Arabic Midnight Gold + Custom Theme Creator), DWM Mica/MicaAlt/Acrylic with runtime detection, scrollable drag-to-reorder tabs, split panes with preserved ratios, Command Palette, Case-Sensitive Search, Profile Manager, Keyboard Shortcuts Manager, and Split-Pane Session Restore.
-- **Security by Default**: Runs as `asInvoker` (non-admin), zero telemetry, multi-line & large paste safety warnings, path/executable/CSS export sanitization, sensitive command exclusion from local history, and process-tree termination.
+**H-Terminal** is a GPU-accelerated, bilingual-first terminal emulator written in C# / .NET 8 by **Hayder Fuad**, engineered to deliver genuine native terminal performance and authentic Arabic (RTL, OpenType contextual shaping, GPOS diacritics, mixed RTL/LTR, emoji) alongside English across **Windows** and **Linux** (`x86_64` & `ARM64`).
 
-## Arabic Documentation
-- [PROJECT_AUDIT_AR.md](PROJECT_AUDIT_AR.md)
-- [ARCHITECTURE_AR.md](ARCHITECTURE_AR.md)
-- [ARABIC_ENGINE_AR.md](ARABIC_ENGINE_AR.md)
-- [BUILD_GUIDE_AR.md](BUILD_GUIDE_AR.md)
-- [TEST_REPORT_AR.md](TEST_REPORT_AR.md)
-- [CHANGELOG_AR.md](CHANGELOG_AR.md)
+> **Developer & Copyright Owner:** Hayder Fuad | Phone: `+967776797221`  
+> **Copyright:** © 2026 Hayder Fuad. All Rights Reserved. Licensed under [MIT](./LICENSE).
+
+---
+
+## Core Architecture
+
+- **Windows Edition (`HTerminal.App`):** Native WPF Fluent interface + **ConPTY** + Job Object cleanup + **DirectWrite** `TextFormatter` rendering + Mica/Acrylic DWM backdrop + Inno Setup 6 installer (`win-x64` / `win-arm64`).
+- **Linux Edition (`HTerminal.Linux.App`):** Native **Avalonia UI (12.2.0)** + **POSIX PTY** (`openpty`/`posix_openpt` + zero-allocation `fork`/`execve` + `termios IUTF8` + `poll`) + **SkiaSharp + HarfBuzzSharp** OpenType Arabic shaping + X11/Wayland support (`linux-x64` / `linux-arm64`).
+- **Shared Cross-Platform Engine:** Unified VT100/ANSI/xterm-256color/truecolor/OSC-8 engine (`HTerminal.Engine`), UAX #9 Bidirectional & cluster engine (`HTerminal.Arabic`), plugin host (`HTerminal.Plugins`), local structured JSONL diagnostics (`HTerminal.Diagnostics`), themes, profiles, session restore, and security guardrails.
+
+## Key Capabilities
+
+- **True Arabic RTL Terminal Experience:** Strict separation between logical buffer storage (so commands, pipelines, `git`, and copy/paste never reverse) and visual OpenType shaped rendering.
+- **Workspaces & Navigation:** Multiple independent windows (`Ctrl+Shift+N`), draggable & pinnable tabs, horizontal & vertical split panes with resizable splitters, Command Palette (`Ctrl+Shift+P`), incremental buffer search (`Ctrl+F`), and command history suggestions.
+- **Security by Design:** Never auto-elevates (`asInvoker` on Windows, current UID on Linux); confirms dangerous multi-line or oversized clipboard pastes (`SecurityGuard`); sanitizes external URL clicks (`http`/`https` only); zero telemetry.
+
+## Documentation Index
+
+| Document | Topic |
+|---|---|
+| [README_AR.md](./README_AR.md) | الدليل الشامل بالعربية |
+| [ARCHITECTURE.md](./ARCHITECTURE.md) | Layered Cross-Platform Design |
+| [SUPPORTED_PLATFORMS.md](./SUPPORTED_PLATFORMS.md) | Windows & Linux Distros Compatibility & Verification Scope |
+| [INSTALLATION_LINUX.md](./INSTALLATION_LINUX.md) | Installing `.deb`, `.rpm`, `AppImage`, `Flatpak`, `PKGBUILD`, and Portable Tarballs |
+| [INSTALLATION_WINDOWS.md](./INSTALLATION_WINDOWS.md) | Installing Windows Installer (`Setup`) & Portable Builds |
+| [BUILD_GUIDE.md](./BUILD_GUIDE.md) | Building from Source (`win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`) |
+| [ARABIC_RENDERING.md](./ARABIC_RENDERING.md) | DirectWrite (Windows) & HarfBuzz+SkiaSharp (Linux) Pipeline |
+| [TERMINAL_ENGINE.md](./TERMINAL_ENGINE.md) | VT/ANSI Parser, ConPTY & POSIX PTY Internals |
+| [SECURITY.md](./SECURITY.md) | Security Model & Privacy Policy |
+| [CONTRIBUTING.md](./CONTRIBUTING.md) | Contributing & Testing Guidelines |
+| [CHANGELOG.md](./CHANGELOG.md) | Version History (`v1.0.0` – `v2.0.0`) |
+| [COPYRIGHT.md](./COPYRIGHT.md) & [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md) | Ownership & Open-Source Attributions |

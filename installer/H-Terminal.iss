@@ -1,8 +1,9 @@
 ; H-Terminal Inno Setup 6 Installer Script (Per-User Default + Upgrade-Safe + Settings-Preserving)
+; Copyright © 2026 Hayder Fuad. All Rights Reserved.
 #define MyAppName "H-Terminal"
-#define MyAppVersion "1.0.0"
-#define MyAppPublisher "H-Terminal Project"
-#define MyAppURL "https://github.com/h-terminal/h-terminal"
+#define MyAppVersion "2.0.0"
+#define MyAppPublisher "Hayder Fuad"
+#define MyAppURL "https://github.com/hayderfuad/H-Terminal"
 #define MyAppExeName "H-Terminal.exe"
 
 [Setup]
@@ -14,6 +15,7 @@ AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}
 AppUpdatesURL={#MyAppURL}
+AppCopyright=Copyright (c) 2026 Hayder Fuad. All Rights Reserved.
 DefaultDirName={localappdata}\Programs\{#MyAppName}
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
@@ -31,9 +33,10 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 UninstallDisplayIcon={app}\{#MyAppExeName}
 UninstallDisplayName={#MyAppName} {#MyAppVersion}
-VersionInfoVersion=1.0.0.0
+VersionInfoVersion=2.0.0.0
 VersionInfoCompany={#MyAppPublisher}
-VersionInfoDescription=H-Terminal Windows 11 Arabic-First Terminal Emulator Setup
+VersionInfoCopyright=Copyright (c) 2026 Hayder Fuad. All Rights Reserved.
+VersionInfoDescription=H-Terminal Cross-Platform Terminal Emulator Setup
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
@@ -45,8 +48,10 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [Files]
 Source: "..\dist\H-Terminal-win-x64-Portable\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\README_AR.md"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\CHANGELOG_AR.md"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "..\COPYRIGHT.md"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "..\THIRD_PARTY_NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{userdocs}"

@@ -1,0 +1,36 @@
+app-id: io.github.hayderfuad.HTerminal
+runtime: org.freedesktop.Platform
+runtime-version: '24.08'
+sdk: org.freedesktop.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.dotnet8
+command: h-terminal
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  - --filesystem=host
+  - --talk-name=org.freedesktop.Flatpak
+  - --talk-name=org.freedesktop.Notifications
+modules:
+  - name: h-terminal
+    buildsystem: simple
+    build-options:
+      append-path: /usr/lib/sdk/dotnet8/bin
+      env:
+        DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+        DOTNET_NOLOGO: '1'
+    build-commands:
+      - mkdir -p /app/opt/h-terminal /app/bin /app/share/applications /app/share/metainfo /app/share/icons/hicolor/scalable/apps /app/share/icons/hicolor/256x256/apps
+      - cp -a publish-out/* /app/opt/h-terminal/
+      - chmod 0755 /app/opt/h-terminal/h-terminal
+      - ln -s /app/opt/h-terminal/h-terminal /app/bin/h-terminal
+      - install -Dm644 assets/linux/h-terminal.desktop /app/share/applications/io.github.hayderfuad.HTerminal.desktop
+      - sed -i 's/^Icon=h-terminal/Icon=io.github.hayderfuad.HTerminal/' /app/share/applications/io.github.hayderfuad.HTerminal.desktop
+      - install -Dm644 assets/linux/io.github.hayderfuad.HTerminal.metainfo.xml /app/share/metainfo/io.github.hayderfuad.HTerminal.metainfo.xml
+      - install -Dm644 assets/icons/h-terminal.svg /app/share/icons/hicolor/scalable/apps/io.github.hayderfuad.HTerminal.svg
+      - install -Dm644 assets/icons/h-terminal.png /app/share/icons/hicolor/256x256/apps/io.github.hayderfuad.HTerminal.png
+    sources:
+      - type: dir
+        path: ../../..

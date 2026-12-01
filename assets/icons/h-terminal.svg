@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#1E293B"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#3B82F6"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
+    </linearGradient>
+  </defs>
+  <rect x="12" y="12" width="232" height="232" rx="44" fill="url(#bg)" stroke="url(#accent)" stroke-width="6"/>
+  <path d="M56 84 L104 128 L56 172" fill="none" stroke="#60A5FA" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="116" y="158" width="64" height="16" rx="8" fill="#F59E0B"/>
+  <text x="166" y="120" font-family="DejaVu Sans, Noto Sans Arabic, sans-serif" font-size="64" font-weight="bold" fill="#E2E8F0">ح</text>
+</svg>

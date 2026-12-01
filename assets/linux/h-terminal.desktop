@@ -1,0 +1,16 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=H-Terminal
+GenericName=Terminal Emulator
+GenericName[ar]=محاكي طرفية متقدم
+Comment=A Modern Cross-Platform Terminal Emulator with Native Arabic RTL Support
+Comment[ar]=محاكي طرفية حديث متعدد الأنظمة مع دعم أصلي متقدم للغة العربية RTL
+Exec=h-terminal %F
+Icon=h-terminal
+Terminal=false
+Categories=System;TerminalEmulator;Utility;
+Keywords=terminal;shell;console;bash;zsh;fish;arabic;rtl;طرفية;عربي;
+StartupNotify=true
+StartupWMClass=h-terminal
+X-GNOME-UsesNotifications=true

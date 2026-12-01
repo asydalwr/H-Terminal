@@ -1,0 +1,4 @@
+#!/bin/sh
+HERE="$(dirname "$(readlink -f "$0")")"
+export LD_LIBRARY_PATH="${HERE}/opt/h-terminal:${LD_LIBRARY_PATH:-}"
+exec "${HERE}/opt/h-terminal/h-terminal" "$@"

@@ -27,4 +27,8 @@
     <ProjectReference Include="..\HTerminal.Plugins\HTerminal.Plugins.csproj" />
     <ProjectReference Include="..\HTerminal.Platform.Linux\HTerminal.Platform.Linux.csproj" />
   </ItemGroup>
+
+  <ItemGroup>
+    <AvaloniaResource Include="Assets\**" />
+  </ItemGroup>
 </Project>

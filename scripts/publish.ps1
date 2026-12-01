@@ -57,8 +57,10 @@ if (Test-Path $x64Dir) {
     $portableStage = Join-Path $DistDir "_stage_portable"
     New-Item -ItemType Directory -Path $portableStage -Force | Out-Null
     Copy-Item "$x64Dir\*" $portableStage -Recurse -Force
-    Copy-Item (Join-Path $RepoRoot "README.md") $portableStage -Force
-    Copy-Item (Join-Path $RepoRoot "LICENSE") $portableStage -Force
+    foreach ($f in @("README.md", "README_AR.md", "LICENSE", "COPYRIGHT.md", "THIRD_PARTY_NOTICES.md")) {
+        $fp = Join-Path $RepoRoot $f
+        if (Test-Path $fp) { Copy-Item $fp $portableStage -Force }
+    }
     Compress-Archive -Path "$portableStage\*" -DestinationPath $portableZip -Force
     Remove-Item $portableStage -Recurse -Force
     $pHash = (Get-FileHash $portableZip -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -104,9 +106,9 @@ foreach ($item in @("H-Terminal-Setup-x64.exe", "H-Terminal-Portable.zip", "H-Te
 
 $docsOut = Join-Path $releaseStage "docs"
 New-Item -ItemType Directory -Path $docsOut -Force | Out-Null
-Get-ChildItem $RepoRoot -Filter "*_AR.md" | ForEach-Object { Copy-Item $_.FullName $docsOut -Force }
+Get-ChildItem $RepoRoot -Filter "*.md" | ForEach-Object { Copy-Item $_.FullName $docsOut -Force }
 if (Test-Path (Join-Path $RepoRoot "docs")) {
-    Copy-Item (Join-Path $RepoRoot "docs\*.md") $docsOut -Force
+    Copy-Item (Join-Path $RepoRoot "docs\*") $docsOut -Recurse -Force
 }
 
 Compress-Archive -Path "$releaseStage\*" -DestinationPath $releaseZip -Force

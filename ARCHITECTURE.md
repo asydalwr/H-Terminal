@@ -1,17 +1,63 @@
-# H-Terminal Architecture
+# H-Terminal Cross-Platform Architecture — البنية المعمارية
 
-## UI Framework Selection: WPF (.NET 8 LTS) vs WinUI 3
-H-Terminal uses **WPF on .NET 8.0 LTS (`net8.0-windows10.0.19041.0`)** with DirectWrite rendering (`FormattedText` / `DrawingContext`) and native Win32 `DwmSetWindowAttribute` interop:
-1. **True Single-File Portable EXE**: `dotnet publish --self-contained true -p:PublishSingleFile=true` produces a standalone `H-Terminal.exe` without requiring external Windows App SDK runtime packages.
-2. **Broad Windows 11 Build Compatibility**: Works across Windows 11 21H2–24H2 (and Windows 10 19041+) with runtime `RtlGetVersion` and `NativeLibrary.TryGetExport` checks.
-3. **Direct IME & Custom Viewport Control**: Low-overhead 60fps dirty-frame rendering with per-line layout caching.
+**Author:** Hayder Fuad | **Copyright © 2026 Hayder Fuad**
 
-## Solution Layers
-- `HTerminal.Core`: Zero-dependency domain models (`TerminalCell`, `TerminalColor`, `TerminalProfile`, `TerminalTheme`, `AppSettings`).
-- `HTerminal.Platform.Windows`: `ConPtyProcess` (P/Invoke ConPTY + Job Objects), `WindowsVersionCompatibility`, `DwmBackdropHelper`, `ShellDiscovery`.
-- `HTerminal.Arabic`: `ArabicUnicode`, `ArabicJoiningTable`, `ArabicShaper`, `BidiEngine`, `ArabicTextLayoutEngine`.
-- `HTerminal.Engine`: `VtParser` (Paul Williams state machine), `TerminalBuffer` (bounded ring scrollback), `TerminalState`, `InputEncoder`, `TerminalSession`.
-- `HTerminal.Configuration`: Atomic JSON `SettingsService`, `ThemeCatalog`, `HistoryService`, `SessionRestoreService`.
-- `HTerminal.Services`: `SecurityGuard`, `UrlDetector`, `ExportService`, `ProfileService`.
-- `HTerminal.Rendering`: `TerminalViewportControl` (WPF DirectWrite viewport).
-- `HTerminal.App`: Fluent `MainWindow`, recursive `PaneNode` / `SplitPaneHost`, `SettingsWindow`.
+---
+
+## Layered Design Diagram
+
+```mermaid
+flowchart TB
+    subgraph UI["UI Layer"]
+        WinUI["HTerminal.App (WPF / net8.0-windows)"]
+        LinuxUI["HTerminal.Linux.App (Avalonia 12 / net8.0)"]
+    end
+
+    subgraph Render["Text & Arabic Rendering"]
+        WinRender["HTerminal.Rendering (DirectWrite)"]
+        LinuxRender["HarfBuzzArabicRenderer (SkiaSharp + HarfBuzzSharp)"]
+    end
+
+    subgraph Shared["Platform-Independent Core (net8.0)"]
+        Engine["HTerminal.Engine (VTParser / Buffer / TerminalSession)"]
+        Arabic["HTerminal.Arabic (UAX #9 Bidi / ArabicUnicode / Clusters)"]
+        Config["HTerminal.Configuration (Settings / Themes / SessionRestore)"]
+        Services["HTerminal.Services (Profiles / SecurityGuard / UrlDetector / Export)"]
+        Plugins["HTerminal.Plugins (PluginManager / IHTerminalPlugin)"]
+        Diag["HTerminal.Diagnostics (StructuredLogger / Crash Recovery)"]
+        Core["HTerminal.Core (ITerminalPtyProcess / PtyBackendRegistry / AppPaths)"]
+    end
+
+    subgraph Backends["OS Backends"]
+        WinPty["HTerminal.Platform.Windows (ConPTY / Job Object / Win32)"]
+        LinuxPty["HTerminal.Platform.Linux (POSIX openpty / fork / termios / poll)"]
+    end
+
+    WinUI --> WinRender
+    LinuxUI --> LinuxRender
+    WinRender --> Arabic
+    LinuxRender --> Arabic
+    WinRender --> Engine
+    LinuxRender --> Engine
+    WinUI --> Shared
+    LinuxUI --> Shared
+    Engine --> Core
+    Services --> Core
+    WinUI --> WinPty
+    LinuxUI --> LinuxPty
+    WinPty --> Core
+    LinuxPty --> Core
+```
+
+---
+
+## Layer Responsibilities
+
+1. **Core Engine (`HTerminal.Core`):** Shared models (`TerminalCell`, `TerminalColor`, `TerminalProfile`, `TerminalTheme`, `AppSettings`), abstraction interfaces (`ITerminalPtyProcess`, `IShellDiscoveryProvider`, `IPlatformCapabilityProvider`, `PtyBackendRegistry`), metadata (`AppMetadata`), and OS-aware XDG/Windows `AppPaths`.
+2. **Terminal Emulator Engine (`HTerminal.Engine`):** VT100/ANSI/xterm-256color/truecolor parser (`VtParser`), scrollback & alternate screen `TerminalBuffer`, DEC/SGR mouse state (`TerminalState`), VT keyboard/paste encoder (`InputEncoder`), and threaded async `TerminalSession`.
+3. **Arabic RTL & Bidi Engine (`HTerminal.Arabic`):** Strictly preserves logical characters in buffer cells while resolving visual run order (`BidiEngine`), contextual forms (`ArabicShaper`), and grapheme-cluster-aligned logical range extraction (`VisualLineLayout`).
+4. **OS PTY Backends:**
+   - **Windows (`HTerminal.Platform.Windows`):** Pseudo Console (`CreatePseudoConsole` / `ResizePseudoConsole`), child process tree teardown via Job Objects, DWM backdrop detection, Windows Registry/PATH shell discovery.
+   - **Linux (`HTerminal.Platform.Linux`):** `openpty` (with `libc.so.6`/`libutil.so.1` dynamic load and `posix_openpt` fallback), pre-resolved function-pointer `fork()`/`setsid()`/`ioctl(TIOCSCTTY)`/`execve()`, `termios` `IUTF8`, wakeup self-pipe `poll()`, process-group signaling (`kill(-pgid, sig)`), `/etc/os-release` & `/etc/shells` discovery.
+5. **Configuration, Services, Diagnostics, Plugins:** Atomic JSON config persistence, built-in & custom themes, clipboard paste security evaluation, URL sanitization, local JSON-lines diagnostic logger, and `AssemblyLoadContext` extensible plugins.
+6. **UI Layers:** Native WPF UI on Windows (`HTerminal.App`) and native Avalonia 12 + SkiaSharp + HarfBuzzSharp UI on Linux (`HTerminal.Linux.App`).

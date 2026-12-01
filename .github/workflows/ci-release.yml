@@ -1,0 +1,136 @@
+name: H-Terminal Cross-Platform CI & Release
+
+on:
+  push:
+    branches: [ master, main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ master, main ]
+  workflow_dispatch:
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+  HTERMINAL_VERSION: 2.0.0
+
+jobs:
+  windows-build-and-test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore and Build Full Solution
+        run: dotnet build H-Terminal.sln -c Release
+
+      - name: Run Windows Unit, Arabic, Performance & ConPTY Integration Tests
+        run: |
+          dotnet test tests/HTerminal.UnitTests/HTerminal.UnitTests.csproj -c Release --no-build
+          dotnet test tests/HTerminal.ArabicTests/HTerminal.ArabicTests.csproj -c Release --no-build
+          dotnet test tests/HTerminal.PerformanceTests/HTerminal.PerformanceTests.csproj -c Release --no-build
+          dotnet test tests/HTerminal.IntegrationTests/HTerminal.IntegrationTests.csproj -c Release --no-build
+          dotnet test tests/HTerminal.AvaloniaTests/HTerminal.AvaloniaTests.csproj -c Release --no-build
+
+      - name: Publish Windows Portable & Installer
+        shell: pwsh
+        run: .\scripts\publish.ps1
+
+      - name: Upload Windows Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: h-terminal-windows
+          path: dist/
+
+  linux-x64-test-deb-appimage:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Install Native Shells, Arabic Fonts, and Packaging Tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zsh fish python3 fontconfig fonts-noto-core fonts-noto-color-emoji libx11-6 libice6 libsm6 libfuse2 dpkg-dev rpm xvfb
+
+      - name: Restore & Test Cross-Platform + Real Linux POSIX PTY Suite
+        run: |
+          dotnet test tests/HTerminal.ArabicTests/HTerminal.ArabicTests.csproj -c Release
+          dotnet test tests/HTerminal.LinuxPlatformTests/HTerminal.LinuxPlatformTests.csproj -c Release --verbosity normal
+          xvfb-run -a dotnet test tests/HTerminal.AvaloniaTests/HTerminal.AvaloniaTests.csproj -c Release --verbosity normal
+
+      - name: Verify Real POSIX PTY Against Bash / Zsh / Fish
+        run: |
+          python3 -c 'import pty, os; m, s = pty.openpty(); print("openpty sanity OK:", os.ttyname(s)); os.close(m); os.close(s)'
+          which bash zsh fish
+
+      - name: Publish linux-x64 ELF & Build .deb Package
+        run: |
+          chmod +x packaging/linux/build-linux-portable.sh packaging/linux/deb/build-deb.sh packaging/linux/rpm/build-rpm.sh packaging/linux/appimage/AppRun packaging/linux/appimage/build-appimage.sh
+          ./packaging/linux/build-linux-portable.sh linux-x64 ${{ env.HTERMINAL_VERSION }}
+
+      - name: Build AppImage (x86_64)
+        run: |
+          curl -fsSL -o /tmp/appimagetool https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x /tmp/appimagetool
+          sudo mv /tmp/appimagetool /usr/local/bin/appimagetool
+          ./packaging/linux/appimage/build-appimage.sh release/linux/portable/linux-x64 ${{ env.HTERMINAL_VERSION }} x86_64 release/linux/appimage
+
+      - name: Upload Linux x64 Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: h-terminal-linux-x64
+          path: release/linux/
+
+  linux-arm64-build:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Install ARM64 Test & Packaging Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zsh fish fonts-noto-core dpkg-dev rpm
+
+      - name: Run Native ARM64 POSIX PTY & HarfBuzz Tests
+        run: |
+          dotnet test tests/HTerminal.LinuxPlatformTests/HTerminal.LinuxPlatformTests.csproj -c Release
+          dotnet test tests/HTerminal.AvaloniaTests/HTerminal.AvaloniaTests.csproj -c Release
+
+      - name: Publish linux-arm64 ELF & .deb
+        run: |
+          chmod +x packaging/linux/build-linux-portable.sh packaging/linux/deb/build-deb.sh
+          ./packaging/linux/build-linux-portable.sh linux-arm64 ${{ env.HTERMINAL_VERSION }}
+
+      - name: Upload Linux ARM64 Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: h-terminal-linux-arm64
+          path: release/linux/
+
+  fedora-rpm-package-verify:
+    runs-on: ubuntu-24.04
+    container: fedora:41
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install .NET 8 SDK & rpmbuild on Fedora 41
+        run: dnf install -y dotnet-sdk-8.0 rpm-build findutils
+
+      - name: Publish & Build Fedora/RHEL RPM
+        run: |
+          dotnet publish src/HTerminal.Linux.App/HTerminal.Linux.App.csproj -c Release -r linux-x64 --self-contained true -p:PublishSingleFile=false -o out-fedora
+          chmod +x packaging/linux/rpm/build-rpm.sh
+          ./packaging/linux/rpm/build-rpm.sh out-fedora ${{ env.HTERMINAL_VERSION }} x86_64 release/linux/rpm
+          rpm -qpi release/linux/rpm/*.rpm
+
+      - name: Upload RPM Package
+        uses: actions/upload-artifact@v4
+        with:
+          name: h-terminal-linux-rpm
+          path: release/linux/rpm/

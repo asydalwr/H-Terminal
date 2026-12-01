@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.hayderfuad.HTerminal</id>
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT</project_license>
+  <name>H-Terminal</name>
+  <name xml:lang="ar">H-Terminal</name>
+  <summary>A Modern Cross-Platform Terminal Emulator</summary>
+  <summary xml:lang="ar">محاكي طرفية حديث متعدد الأنظمة يدعم العربية والإنجليزية باحترافية</summary>
+  <description>
+    <p>
+      H-Terminal is a cross-platform GPU-accelerated terminal emulator engineered for seamless
+      bilingual Arabic (RTL, OpenType contextual shaping, diacritics/Harakat, UAX #9 Bidi) and English workflows.
+    </p>
+    <p xml:lang="ar">
+      H-Terminal هو محاكي طرفية متكامل وسريع الأداء يعمل على Linux وWindows مع دعم أصلي متقدم للغة العربية (HarfBuzz وDirectWrite) وتقسيم اللوحات والتبويبات ولوحة الأوامر والإضافات.
+    </p>
+  </description>
+  <developer id="io.github.hayderfuad">
+    <name>Hayder Fuad</name>
+  </developer>
+  <url type="homepage">https://github.com/hayderfuad/H-Terminal</url>
+  <launchable type="desktop-id">h-terminal.desktop</launchable>
+  <provides>
+    <binary>h-terminal</binary>
+  </provides>
+  <releases>
+    <release version="2.0.0" date="2026-12-01">
+      <description>
+        <p>Initial cross-platform Linux release (POSIX PTY, Avalonia, SkiaSharp + HarfBuzz Arabic engine) alongside Windows v2.0.0 upgrades.</p>
+      </description>
+    </release>
+  </releases>
+  <content_rating type="oars-1.1"/>
+</component>

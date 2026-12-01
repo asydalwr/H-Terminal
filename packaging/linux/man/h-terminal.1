@@ -1,0 +1,40 @@
+.TH H-TERMINAL 1 "December 2026" "H-Terminal 2.0.0" "User Commands"
+.SH NAME
+h-terminal \- A Modern Cross-Platform Terminal Emulator with Native Arabic RTL Support
+.SH SYNOPSIS
+.B h-terminal
+.SH DESCRIPTION
+.B H-Terminal
+is a cross-platform terminal emulator written in C#/.NET 8 featuring native POSIX PTY session management on Linux, Windows ConPTY on Windows, full VT100/xterm-256color/truecolor/OSC-8 escape sequence support, GPU-accelerated rendering via SkiaSharp and HarfBuzz, and full bidirectional Arabic text layout (UAX #9 + contextual OpenType shaping + diacritics).
+.SH SHORTCUTS
+.TP
+.B Ctrl+Shift+T
+Open a new terminal tab.
+.TP
+.B Ctrl+Shift+N
+Open a new independent window.
+.TP
+.B Ctrl+Shift+W
+Close the active pane or tab.
+.TP
+.B Alt+Shift+D / Alt+Shift+E
+Split active pane vertically or horizontally.
+.TP
+.B Ctrl+Shift+P
+Open Command Palette.
+.TP
+.B Ctrl+F
+Toggle search bar in active buffer.
+.SH FILES
+.I ~/.config/hterminal/
+Configuration files and profiles.
+.br
+.I ~/.local/share/hterminal/
+Command history, restored sessions, and plugins.
+.br
+.I ~/.local/state/hterminal/logs/
+Structured local JSON-lines diagnostic logs.
+.SH AUTHOR
+Hayder Fuad (+967776797221)
+.SH COPYRIGHT
+Copyright (c) 2026 Hayder Fuad. All Rights Reserved. Licensed under MIT.

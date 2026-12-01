@@ -13,8 +13,13 @@ $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 
 function Test-LiveGuiProcess([string]$path, [string]$label) {
-    $errLog = Join-Path $env:LOCALAPPDATA "HTerminal\last-error.log"
-    if (Test-Path $errLog) { Remove-Item $errLog -Force }
+    $errLogs = @(
+        (Join-Path $env:LOCALAPPDATA "HTerminal\last-error.log"),
+        (Join-Path $env:LOCALAPPDATA "HTerminal\logs\last-error.log")
+    )
+    foreach ($log in $errLogs) {
+        if (Test-Path $log) { Remove-Item $log -Force }
+    }
 
     $proc = Start-Process -FilePath $path -PassThru
     for ($i = 0; $i -lt 40; $i++) {
@@ -30,15 +35,16 @@ function Test-LiveGuiProcess([string]$path, [string]$label) {
     $proc.Refresh()
 
     if ($proc.MainWindowTitle -like "*استرداد*") {
-        $msg = if (Test-Path $errLog) { Get-Content $errLog -Raw } else { "Recovery dialog shown" }
         $proc.Kill()
-        throw "$label showed unhandled exception dialog: $msg"
+        throw "$label showed unhandled exception dialog."
     }
 
-    if (Test-Path $errLog) {
-        $msg = Get-Content $errLog -Raw
-        $proc.Kill()
-        throw "$label logged unhandled exception: $msg"
+    foreach ($log in $errLogs) {
+        if (Test-Path $log) {
+            $msg = Get-Content $log -Raw
+            $proc.Kill()
+            throw "$label logged unhandled exception at ${log}: $msg"
+        }
     }
 
     $root = [System.Windows.Automation.AutomationElement]::FromHandle($proc.MainWindowHandle)

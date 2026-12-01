@@ -1,0 +1,42 @@
+# Maintainer: Hayder Fuad <hayderfuad@hterminal.local>
+# Copyright (c) 2026 Hayder Fuad. All Rights Reserved.
+pkgname=h-terminal
+pkgver=2.0.0
+pkgrel=1
+pkgdesc="A Modern Cross-Platform Terminal Emulator with Native Arabic RTL Support"
+arch=('x86_64' 'aarch64')
+url="https://github.com/hayderfuad/H-Terminal"
+license=('MIT')
+depends=('fontconfig' 'freetype2' 'libx11' 'libice' 'libsm' 'icu' 'zlib')
+makedepends=('dotnet-sdk-8.0')
+optdepends=(
+  'noto-fonts: recommended Arabic and Emoji font coverage'
+  'ttf-dejavu: fallback monospace and Arabic glyphs'
+)
+options=('!strip')
+
+build() {
+  local rid="linux-x64"
+  if [ "${CARCH}" = "aarch64" ]; then
+    rid="linux-arm64"
+  fi
+  dotnet publish "${srcdir}/../../../src/HTerminal.Linux.App/HTerminal.Linux.App.csproj" \
+    -c Release -r "${rid}" --self-contained true \
+    -p:PublishSingleFile=false -p:DebugType=None \
+    -o "${srcdir}/publish-out"
+}
+
+package() {
+  install -dm755 "${pkgdir}/opt/h-terminal" "${pkgdir}/usr/bin"
+  cp -a "${srcdir}/publish-out/." "${pkgdir}/opt/h-terminal/"
+  chmod 0755 "${pkgdir}/opt/h-terminal/h-terminal"
+  ln -s "/opt/h-terminal/h-terminal" "${pkgdir}/usr/bin/h-terminal"
+
+  install -Dm644 "${srcdir}/../../../assets/linux/h-terminal.desktop" "${pkgdir}/usr/share/applications/h-terminal.desktop"
+  install -Dm644 "${srcdir}/../../../assets/linux/io.github.hayderfuad.HTerminal.metainfo.xml" "${pkgdir}/usr/share/metainfo/io.github.hayderfuad.HTerminal.metainfo.xml"
+  install -Dm644 "${srcdir}/../../../assets/icons/h-terminal.svg" "${pkgdir}/usr/share/icons/hicolor/scalable/apps/h-terminal.svg"
+  install -Dm644 "${srcdir}/../../../assets/icons/h-terminal.png" "${pkgdir}/usr/share/icons/hicolor/256x256/apps/h-terminal.png"
+  install -Dm644 "${srcdir}/../../../packaging/linux/man/h-terminal.1" "${pkgdir}/usr/share/man/man1/h-terminal.1"
+  install -Dm644 "${srcdir}/../../../LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+  install -Dm644 "${srcdir}/../../../THIRD_PARTY_NOTICES.md" "${pkgdir}/usr/share/licenses/${pkgname}/THIRD_PARTY_NOTICES.md"
+}
