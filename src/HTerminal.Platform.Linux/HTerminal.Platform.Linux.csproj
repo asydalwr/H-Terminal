@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>HTerminal.Platform.Linux</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\HTerminal.Core\HTerminal.Core.csproj" />
+    <ProjectReference Include="..\HTerminal.Diagnostics\HTerminal.Diagnostics.csproj" />
+  </ItemGroup>
+</Project>
