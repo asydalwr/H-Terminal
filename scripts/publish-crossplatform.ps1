@@ -109,10 +109,11 @@ if (-not $SkipSourceArchive -and (Get-Command git -ErrorAction SilentlyContinue)
 
 # Master SHA256SUMS.txt across release/ archives and binaries
 $sumLines = @()
+$releasePrefixLen = $ReleaseRoot.TrimEnd('\', '/').Length + 1
 Get-ChildItem $ReleaseRoot -Recurse -File | Where-Object {
     $_.Extension -in @(".exe", ".zip", ".gz") -or $_.Name -eq "h-terminal"
 } | Sort-Object FullName | ForEach-Object {
-    $rel = $_.FullName.Substring($ReleaseRoot.FullName.Length + 1).Replace('\', '/')
+    $rel = $_.FullName.Substring($releasePrefixLen).Replace('\', '/')
     $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
     $sumLines += "$hash  $rel"
 }
