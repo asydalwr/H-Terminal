@@ -23,15 +23,15 @@ public sealed class TerminalTheme
     public string Id { get; set; } = "dark-fluent";
     public string Name { get; set; } = "H-Terminal Dark";
     public bool IsDark { get; set; } = true;
-    public string BackgroundHex { get; set; } = "#12141A";
-    public string SurfaceHex { get; set; } = "#1B1F2A";
+    public string BackgroundHex { get; set; } = "#0B1220";
+    public string SurfaceHex { get; set; } = "#19283C";
     public string ChromeHex { get; set; } = "#0E1015";
-    public string ForegroundHex { get; set; } = "#E8ECF2";
-    public string MutedForegroundHex { get; set; } = "#94A3B8";
-    public string AccentHex { get; set; } = "#3B82F6";
-    public string BorderHex { get; set; } = "#2A3142";
-    public string CursorHex { get; set; } = "#60A5FA";
-    public string SelectionHex { get; set; } = "#2563EB";
+    public string ForegroundHex { get; set; } = "#E3ECF7";
+    public string MutedForegroundHex { get; set; } = "#9DAFC6";
+    public string AccentHex { get; set; } = "#5DE4C7";
+    public string BorderHex { get; set; } = "#2B4058";
+    public string CursorHex { get; set; } = "#5DE4C7";
+    public string SelectionHex { get; set; } = "#234F69";
     public string[] Ansi16Hex { get; set; } =
     [
         "#18181E", "#EF4444", "#22C55E", "#EAB308",

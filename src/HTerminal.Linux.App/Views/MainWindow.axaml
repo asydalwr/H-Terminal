@@ -9,13 +9,19 @@
         MinHeight="420"
         TransparencyLevelHint="AcrylicBlur,Blur,Transparent"
         Background="Transparent">
+  <Window.Styles>
+    <Style Selector="Button"><Setter Property="CornerRadius" Value="8" /></Style>
+    <Style Selector="TextBox"><Setter Property="CornerRadius" Value="8" /></Style>
+    <Style Selector="StackPanel#ToolbarPanel Button"><Setter Property="Background" Value="Transparent" /></Style>
+  </Window.Styles>
   <Border x:Name="RootBorder" CornerRadius="8" BorderThickness="1">
-    <Grid RowDefinitions="42,Auto,*,Auto,26">
+    <Grid RowDefinitions="54,Auto,*,Auto,34">
       <!-- Row 0: Chrome & Tab Bar + Customizable Toolbar -->
       <Border x:Name="ChromeBar" Grid.Row="0" BorderThickness="0,0,0,1" Padding="8,4">
         <Grid ColumnDefinitions="Auto,*,Auto">
           <!-- Brand Mark + Scrollable Tabs + New Tab + Profile Selector -->
-          <Image Grid.Column="0" Source="/Assets/h-terminal.png" Width="20" Height="20" Margin="2,0,8,0" VerticalAlignment="Center" />
+          <StackPanel Grid.Column="0" Orientation="Horizontal"><Image Source="/Assets/h-terminal.png" Width="20" Height="20" Margin="2,0,8,0" VerticalAlignment="Center" />
+          <TextBlock Text="H-Terminal" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,12,0" /></StackPanel>
           <Grid Grid.Column="1" ColumnDefinitions="*,Auto,Auto">
             <ScrollViewer Grid.Column="0" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
               <StackPanel x:Name="TabsPanel" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" />
@@ -30,8 +36,8 @@
           <StackPanel x:Name="ToolbarPanel" Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
             <Button x:Name="BtnSearch" Content="بحث" ToolTip.Tip="بحث (Ctrl+F)" Click="ToggleSearch_Click" Padding="8,4" FontSize="12" />
             <Button x:Name="BtnPalette" Content="الأوامر" ToolTip.Tip="لوحة الأوامر (Ctrl+Shift+P)" Click="TogglePalette_Click" Padding="8,4" FontSize="12" />
-            <Button x:Name="BtnSplitV" Content="تقسيم ↓" ToolTip.Tip="تقسيم أفقي (Alt+Shift+E)" Click="SplitVertical_Click" Padding="8,4" FontSize="12" />
-            <Button x:Name="BtnSplitH" Content="تقسيم →" ToolTip.Tip="تقسيم عمودي (Alt+Shift+D)" Click="SplitHorizontal_Click" Padding="8,4" FontSize="12" />
+            <Button x:Name="BtnSplitV" Content="⬓" ToolTip.Tip="تقسيم أفقي (Alt+Shift+E)" Click="SplitVertical_Click" Padding="8,4" FontSize="12" />
+            <Button x:Name="BtnSplitH" Content="◫" ToolTip.Tip="تقسيم عمودي (Alt+Shift+D)" Click="SplitHorizontal_Click" Padding="8,4" FontSize="12" />
             <Button x:Name="BtnNewWindow" Content="نافذة +" ToolTip.Tip="نافذة جديدة (Ctrl+Shift+N)" Click="NewWindow_Click" Padding="8,4" FontSize="12" />
             <Button x:Name="BtnSettings" Content="الإعدادات" ToolTip.Tip="الإعدادات (Ctrl+,)" Click="OpenSettings_Click" Padding="8,4" FontSize="12" />
             <Button x:Name="BtnAbout" Content="حول" ToolTip.Tip="حول H-Terminal" Click="OpenAbout_Click" Padding="8,4" FontSize="12" />
@@ -54,13 +60,14 @@
 
       <!-- Row 2: Terminal Split-Pane Workspace + Command Palette Overlay -->
       <Grid Grid.Row="2">
-        <Grid x:Name="WorkspaceHost" />
+        <Grid x:Name="WorkspaceHost" Margin="10,8" />
 
         <Border x:Name="PaletteOverlay" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Top"
-                Margin="0,24,0,0" Width="560" MaxHeight="380" CornerRadius="10" BorderThickness="1"
-                Padding="12" BoxShadow="0 12 36 0 #99000000">
+                Margin="0,24,0,0" Width="584" MaxHeight="420" CornerRadius="16" BorderThickness="1"
+                Padding="20" BoxShadow="0 12 36 0 #99000000">
           <Grid RowDefinitions="Auto,*">
-            <TextBox x:Name="PaletteFilterBox" Grid.Row="0" PlaceholderText="ابحث عن أمر أو إضافة (Ctrl+Shift+P)..."
+            <TextBlock Text="لوحة الأوامر" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Right" />
+            <TextBox x:Name="PaletteFilterBox" Grid.Row="0" Margin="0,36,0,0" PlaceholderText="ابحث عن أمر أو إضافة (Ctrl+Shift+P)..."
                      TextChanged="PaletteFilterBox_TextChanged" KeyDown="PaletteFilterBox_KeyDown" />
             <ListBox x:Name="PaletteCommandsList" Grid.Row="1" Margin="0,8,0,0" MaxHeight="290"
                      DoubleTapped="PaletteCommandsList_DoubleTapped" KeyDown="PaletteCommandsList_KeyDown" />

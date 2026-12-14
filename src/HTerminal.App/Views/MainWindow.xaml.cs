@@ -26,6 +26,8 @@ public partial class MainWindow : Window, IPluginContext
 {
     private readonly SettingsService _settingsService = new();
     private readonly HistoryService _historyService = new();
+    private SavedSessionSnapshot? _initialWindow;
+    private bool _additional;
     private readonly SessionRestoreService _sessionRestoreService = new();
     private readonly ProfileService _profileService = new();
     private readonly PluginManager _pluginManager = new();
@@ -72,7 +74,7 @@ public partial class MainWindow : Window, IPluginContext
         bool restored = false;
         if (_settings.RestoreSessionsOnStartup)
         {
-            var snap = _sessionRestoreService.Load();
+            var snap = _additional ? _initialWindow : _sessionRestoreService.Load();
             if (snap is not null && snap.Tabs.Count > 0)
             {
                 foreach (var saved in snap.Tabs)
@@ -98,6 +100,9 @@ public partial class MainWindow : Window, IPluginContext
                 if (snap.ActiveTabIndex >= 0 && snap.ActiveTabIndex < _tabs.Count)
                     SelectTab(_tabs[snap.ActiveTabIndex]);
                 restored = _tabs.Count > 0;
+                if (!_additional)
+                    foreach (var savedWindow in snap.AdditionalWindows ?? [])
+                        new MainWindow { _additional = true, _initialWindow = savedWindow }.Show();
             }
         }
 
@@ -302,7 +307,7 @@ public partial class MainWindow : Window, IPluginContext
                 Background = isActive ? activeBg : Brushes.Transparent,
                 BorderBrush = isActive ? accent : Brushes.Transparent,
                 BorderThickness = isActive ? new Thickness(0, 0, 0, 2) : new Thickness(0),
-                CornerRadius = new CornerRadius(6, 6, 0, 0),
+                CornerRadius = new CornerRadius(9),
                 Padding = new Thickness(10, 4, 6, 4),
                 Margin = new Thickness(2, 0, 2, 0),
                 Cursor = Cursors.Hand,
@@ -840,7 +845,7 @@ public partial class MainWindow : Window, IPluginContext
 
     private void OpenAdditionalWindow()
     {
-        var win = new MainWindow();
+        var win = new MainWindow() { _additional = true };
         win.Show();
     }
 
@@ -1030,7 +1035,7 @@ public partial class MainWindow : Window, IPluginContext
                     RootPane = t.RootPane.ToSavedState(_settings.DefaultProfileId)
                 }).ToList()
             };
-            _sessionRestoreService.Save(snap);
+            _sessionRestoreService.SaveWindow(snap);
         }
 
         foreach (var tab in _tabs)

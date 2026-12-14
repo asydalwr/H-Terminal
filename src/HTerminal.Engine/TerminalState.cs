@@ -73,11 +73,16 @@ public sealed class TerminalState : IVtActionHandler
 
     public void Resize(int columns, int rows)
     {
-        _primaryBuffer.Resize(columns, rows);
+        if (_useAlternateBuffer)
+        {
+            (_savedRow, _savedCol, _savedWrapPending) = _primaryBuffer.Reflow(columns, rows, _savedRow, _savedCol, _savedWrapPending);
+            CursorRow = Math.Clamp(CursorRow, 0, Math.Max(1, rows - 1));
+            CursorCol = Math.Clamp(CursorCol, 0, Math.Max(1, columns - 1));
+            _wrapPending = false;
+        }
+        else
+            (CursorRow, CursorCol, _wrapPending) = _primaryBuffer.Reflow(columns, rows, CursorRow, CursorCol, _wrapPending);
         _alternateBuffer.Resize(columns, rows);
-        CursorRow = Math.Clamp(CursorRow, 0, ActiveBuffer.Rows - 1);
-        CursorCol = Math.Clamp(CursorCol, 0, ActiveBuffer.Columns - 1);
-        _wrapPending = false;
         BufferMutated?.Invoke(this, EventArgs.Empty);
     }
 

@@ -175,7 +175,7 @@ public sealed class LinuxDistroAndShellTests
     }
 
     [LinuxOnlyFact]
-    public async Task LinuxPty_SupportsInterruptSignal_OnInteractiveShell()
+    public async Task LinuxPty_TerminatesProcessGroup()
     {
         LinuxPlatformBootstrapper.Initialize();
 
@@ -197,5 +197,39 @@ public sealed class LinuxDistroAndShellTests
             await Task.Delay(50);
 
         Assert.True(session.HasExited);
+    }
+
+    [LinuxOnlyFact]
+    public async Task InteractiveShellsSurviveInterruptAndObserveResize()
+    {
+        LinuxPlatformBootstrapper.Initialize();
+        foreach (var shell in new[] { "/usr/bin/bash", "/usr/bin/zsh", "/usr/bin/fish" })
+        {
+            if (!File.Exists(shell) && Environment.GetEnvironmentVariable("CI") != "true") continue;
+            using var session = new TerminalSession(new TerminalProfile {
+                CommandLine = shell, Arguments = "-i", WorkingDirectory = "/tmp",
+                EnvironmentVariables = new() { ["TERM"] = "dumb" }
+            }, 100, 30);
+            async Task WaitFor(string marker)
+            {
+                for (int i = 0; i < 160; i++)
+                {
+                    if (session.ReadState(s => s.ActiveBuffer.DumpAllLogicalText()).Contains(marker)) return;
+                    await Task.Delay(50);
+                }
+                Assert.Fail(shell + " did not print " + marker);
+            }
+            await session.SendTextAsync("echo HT_READY''_OK\r");
+            await WaitFor("HT_READY_OK");
+            session.Resize(96, 28);
+            await session.SendTextAsync("stty size\r");
+            await WaitFor("28 96");
+            await session.SendTextAsync("sleep 30\r");
+            await Task.Delay(450);
+            session.SendSignal(PtySignal.Interrupt);
+            await session.SendTextAsync("echo HT_ALIVE''_OK\r");
+            await WaitFor("HT_ALIVE_OK");
+            Assert.False(session.HasExited);
+        }
     }
 }

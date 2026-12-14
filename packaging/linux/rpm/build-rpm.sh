@@ -16,7 +16,6 @@ TOPDIR="$(mktemp -d)"
 trap 'rm -rf "$TOPDIR"' EXIT
 mkdir -p "$TOPDIR"/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
 
-cp "$REPO_ROOT/LICENSE" "$REPO_ROOT/COPYRIGHT.md" "$REPO_ROOT/THIRD_PARTY_NOTICES.md" "$TOPDIR/BUILD/"
 
 rpmbuild -bb \
   --target "$RPM_ARCH" \

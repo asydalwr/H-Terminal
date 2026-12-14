@@ -5,13 +5,13 @@
     <Application.Resources>
         <ResourceDictionary>
             <!-- Dynamic Fluent Theme Brushes updated at runtime -->
-            <SolidColorBrush x:Key="ThemeBackgroundBrush" Color="#12141A"/>
-            <SolidColorBrush x:Key="ThemeSurfaceBrush" Color="#1B1F2A"/>
-            <SolidColorBrush x:Key="ThemeChromeBrush" Color="#0D0F14"/>
-            <SolidColorBrush x:Key="ThemeForegroundBrush" Color="#E8ECF2"/>
-            <SolidColorBrush x:Key="ThemeMutedBrush" Color="#94A3B8"/>
-            <SolidColorBrush x:Key="ThemeAccentBrush" Color="#3B82F6"/>
-            <SolidColorBrush x:Key="ThemeBorderBrush" Color="#2A3142"/>
+            <SolidColorBrush x:Key="ThemeBackgroundBrush" Color="#0B1220"/>
+            <SolidColorBrush x:Key="ThemeSurfaceBrush" Color="#19283C"/>
+            <SolidColorBrush x:Key="ThemeChromeBrush" Color="#111D30"/>
+            <SolidColorBrush x:Key="ThemeForegroundBrush" Color="#E3ECF7"/>
+            <SolidColorBrush x:Key="ThemeMutedBrush" Color="#9DAFC6"/>
+            <SolidColorBrush x:Key="ThemeAccentBrush" Color="#5DE4C7"/>
+            <SolidColorBrush x:Key="ThemeBorderBrush" Color="#2B4058"/>
             <SolidColorBrush x:Key="ThemeHoverBrush" Color="#22808080"/>
             <SolidColorBrush x:Key="ThemePressedBrush" Color="#38808080"/>
 

@@ -26,6 +26,8 @@ public partial class MainWindow : Window, IPluginContext
 {
     private readonly SettingsService _settingsService = new();
     private readonly HistoryService _historyService = new();
+    private SavedSessionSnapshot? _initialWindow;
+    private bool _additional;
     private readonly SessionRestoreService _sessionRestoreService = new();
     private readonly ProfileService _profileService = new();
     private readonly PluginManager _pluginManager = new();
@@ -91,7 +93,7 @@ public partial class MainWindow : Window, IPluginContext
         bool restored = false;
         if (_settings.RestoreSessionsOnStartup && _ptyFactoryOverride is null)
         {
-            var snap = _sessionRestoreService.Load();
+            var snap = _additional ? _initialWindow : _sessionRestoreService.Load();
             if (snap is not null && snap.Tabs.Count > 0)
             {
                 foreach (var saved in snap.Tabs)
@@ -125,6 +127,9 @@ public partial class MainWindow : Window, IPluginContext
                 if (snap.ActiveTabIndex >= 0 && snap.ActiveTabIndex < _tabs.Count)
                     SelectTab(_tabs[snap.ActiveTabIndex]);
                 restored = _tabs.Count > 0;
+                if (!_additional)
+                    foreach (var savedWindow in snap.AdditionalWindows ?? [])
+                        new MainWindow { _additional = true, _initialWindow = savedWindow }.Show();
             }
         }
 
@@ -273,6 +278,7 @@ public partial class MainWindow : Window, IPluginContext
         SearchBar.BorderBrush = Brush.Parse(theme.BorderHex);
         PaletteOverlay.Background = Brush.Parse(theme.SurfaceHex);
         PaletteOverlay.BorderBrush = Brush.Parse(theme.AccentHex);
+        CommandAssistBar.IsVisible = _settings.EnableCommandSuggestions;
         CommandAssistBar.Background = Brush.Parse(theme.ChromeHex);
         CommandAssistBar.BorderBrush = Brush.Parse(theme.BorderHex);
         StatusBar.Background = Brush.Parse(theme.ChromeHex);
@@ -357,11 +363,11 @@ public partial class MainWindow : Window, IPluginContext
             bool isActive = tab == _activeTab;
             var border = new Border
             {
-                CornerRadius = new CornerRadius(6, 6, 0, 0),
+                CornerRadius = new CornerRadius(9),
                 Padding = new Thickness(10, 4),
                 Background = isActive ? Brush.Parse(theme.SurfaceHex) : Brushes.Transparent,
                 BorderBrush = isActive ? Brush.Parse(theme.AccentHex) : Brush.Parse(theme.BorderHex),
-                BorderThickness = new Thickness(1, isActive ? 2 : 1, 1, isActive ? 0 : 1),
+                BorderThickness = new Thickness(0, 0, 0, isActive ? 3 : 0),
                 Cursor = new Cursor(StandardCursorType.Hand)
             };
 
@@ -866,7 +872,7 @@ public partial class MainWindow : Window, IPluginContext
 
     private void OpenAdditionalWindow()
     {
-        var win = new MainWindow(_ptyFactoryOverride);
+        var win = new MainWindow(_ptyFactoryOverride) { _additional = true };
         win.Show();
     }
 
@@ -974,7 +980,7 @@ public partial class MainWindow : Window, IPluginContext
                     RootPane = t.RootPane.ToSaveNode()
                 }).ToList()
             };
-            _sessionRestoreService.Save(snap);
+            _sessionRestoreService.SaveWindow(snap);
         }
 
         foreach (var tab in _tabs)

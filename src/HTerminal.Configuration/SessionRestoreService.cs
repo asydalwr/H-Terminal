@@ -28,6 +28,7 @@ public sealed class SavedTabState
 
 public sealed class SavedSessionSnapshot
 {
+    public List<SavedSessionSnapshot> AdditionalWindows { get; set; } = [];
     public DateTimeOffset SavedAtUtc { get; set; } = DateTimeOffset.UtcNow;
     public int ActiveTabIndex { get; set; }
     public List<SavedTabState> Tabs { get; set; } = [];
@@ -36,6 +37,19 @@ public sealed class SavedSessionSnapshot
 public sealed class SessionRestoreService
 {
     private readonly string _filePath;
+    private static readonly Dictionary<string, List<SavedSessionSnapshot>> Closed = new();
+
+    // Called on the desktop dispatcher. The last window becomes the next primary.
+    public void SaveWindow(SavedSessionSnapshot snapshot)
+    {
+        if (!Closed.TryGetValue(_filePath, out var previous))
+            Closed[_filePath] = previous = new();
+        if (snapshot.Tabs.Count == 0 && previous.Count > 0) return;
+        snapshot.AdditionalWindows = previous.ToList();
+        Save(snapshot);
+        snapshot.AdditionalWindows = new();
+        if (snapshot.Tabs.Count > 0) previous.Add(snapshot);
+    }
 
     public SessionRestoreService(string? directory = null)
     {
