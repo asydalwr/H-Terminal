@@ -35,7 +35,6 @@ public sealed class LinuxTerminalControl : Control
 
     private readonly HarfBuzzArabicRenderer _renderer = new();
     private readonly DispatcherTimer _renderTimer;
-    private readonly StringBuilder _typedCommandBuffer = new();
 
     private TerminalSession? _session;
     private AppSettings _settings = new();
@@ -55,7 +54,6 @@ public sealed class LinuxTerminalControl : Control
     private List<(int AbsoluteLine, int Column, int Length)> _searchMatches = [];
     private int _activeSearchMatchIndex = -1;
 
-    public event EventHandler<string>? CommandSubmitted;
     public event EventHandler<string>? StatusInfoChanged;
     public event EventHandler? PaneFocused;
     public event EventHandler? RequestSplitHorizontal;
@@ -219,7 +217,7 @@ public sealed class LinuxTerminalControl : Control
                 (startChar, endChar) = (endChar, startChar);
 
             sb.Append(VisualLineLayout.ExtractLogicalRangeClusterAligned(logical, startChar, endChar));
-            if (r < bottom.Row)
+            if (r < bottom.Row && !lines[r].IsWrapped)
                 sb.AppendLine();
         }
 
@@ -454,23 +452,6 @@ public sealed class LinuxTerminalControl : Control
         _scrollOffset = 0;
         _hasSelection = false;
 
-        if (e.Text is "\r" or "\n")
-        {
-            string cmd = _typedCommandBuffer.ToString();
-            _typedCommandBuffer.Clear();
-            if (!string.IsNullOrWhiteSpace(cmd))
-                CommandSubmitted?.Invoke(this, cmd);
-        }
-        else if (e.Text == "\b")
-        {
-            if (_typedCommandBuffer.Length > 0)
-                _typedCommandBuffer.Length--;
-        }
-        else if (!char.IsControl(e.Text[0]))
-        {
-            _typedCommandBuffer.Append(e.Text);
-        }
-
         _ = _session.SendTextAsync(e.Text);
         e.Handled = true;
     }
@@ -488,7 +469,6 @@ public sealed class LinuxTerminalControl : Control
 
         if ((mods & TerminalModifiers.Control) != 0 && (e.Key == Key.Cancel || e.Key == Key.Pause))
         {
-            _typedCommandBuffer.Clear();
             _ = _session.SendCtrlBreakAsync();
             e.Handled = true;
             return;
@@ -518,8 +498,6 @@ public sealed class LinuxTerminalControl : Control
                 e.Handled = true;
                 return;
             }
-            if (letter == 'C')
-                _typedCommandBuffer.Clear();
 
             _ = _session.SendBytesAsync(InputEncoder.EncodeControlChar(letter));
             e.Handled = true;
@@ -559,19 +537,8 @@ public sealed class LinuxTerminalControl : Control
 
         if (mapped is { } tKey)
         {
-            if (tKey == TerminalKey.Enter)
-            {
-                string cmd = _typedCommandBuffer.ToString();
-                _typedCommandBuffer.Clear();
-                if (!string.IsNullOrWhiteSpace(cmd))
-                    CommandSubmitted?.Invoke(this, cmd);
-                _scrollOffset = 0;
-            }
-            else if (tKey == TerminalKey.Backspace && _typedCommandBuffer.Length > 0)
-            {
-                _typedCommandBuffer.Length--;
-            }
 
+            _scrollOffset = 0;
             bool appCursor = _session.ReadState(s => s.ApplicationCursorKeys);
             byte[] seq = InputEncoder.EncodeSpecialKey(tKey, mods, appCursor);
             if (seq.Length > 0)

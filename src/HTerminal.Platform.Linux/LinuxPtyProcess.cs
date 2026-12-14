@@ -92,7 +92,7 @@ public sealed unsafe class LinuxPtyProcess : ITerminalPtyProcess
 
         if (!LinuxNativeMethods.OpenPty(out int masterFd, out int slaveFd, initialSize))
         {
-            int errno = Marshal.GetLastPInvokeError();
+            int errno = Marshal.GetLastSystemError();
             throw new IOException($"Failed to allocate Linux POSIX PTY via openpty/posix_openpt (errno={errno}).");
         }
 
@@ -132,16 +132,13 @@ public sealed unsafe class LinuxPtyProcess : ITerminalPtyProcess
                 argvPtr,
                 envpPtr);
 
+            int forkError = pid < 0 ? Marshal.GetLastSystemError() : 0;
             LinuxNativeMethods.Close(slaveFd);
             slaveFd = -1;
 
             if (pid < 0)
             {
-                int errno = Marshal.GetLastPInvokeError();
-                LinuxNativeMethods.Close(masterFd);
-                LinuxNativeMethods.Close(wakeFds[0]);
-                LinuxNativeMethods.Close(wakeFds[1]);
-                throw new IOException($"fork() failed when spawning Linux shell '{execPath}' (errno={errno}).");
+                throw new IOException($"fork() failed when spawning Linux shell '{execPath}' (errno={forkError}).");
             }
 
             StructuredLogger.Default.LogInfo("LinuxPty", $"Spawned PTY session PID={pid} exec='{execPath}' size={options.Columns}x{options.Rows}");
@@ -427,7 +424,7 @@ public sealed unsafe class LinuxPtyProcess : ITerminalPtyProcess
 
             if (res < 0)
             {
-                int errno = Marshal.GetLastPInvokeError();
+                int errno = Marshal.GetLastSystemError();
                 if (errno == LinuxNativeMethods.EINTR)
                     continue;
 
@@ -464,7 +461,7 @@ public sealed unsafe class LinuxPtyProcess : ITerminalPtyProcess
             int pollResult = LinuxNativeMethods.Poll(fds, 2, -1);
             if (pollResult < 0)
             {
-                if (Marshal.GetLastPInvokeError() == LinuxNativeMethods.EINTR)
+                if (Marshal.GetLastSystemError() == LinuxNativeMethods.EINTR)
                     continue;
                 return 0;
             }
@@ -483,7 +480,7 @@ public sealed unsafe class LinuxPtyProcess : ITerminalPtyProcess
                     if (n == 0)
                         return 0;
 
-                    int errno = Marshal.GetLastPInvokeError();
+                    int errno = Marshal.GetLastSystemError();
                     if (errno is LinuxNativeMethods.EINTR or LinuxNativeMethods.EAGAIN)
                         continue;
 
@@ -532,7 +529,7 @@ public sealed unsafe class LinuxPtyProcess : ITerminalPtyProcess
                 if (written == 0)
                     break;
 
-                int errno = Marshal.GetLastPInvokeError();
+                int errno = Marshal.GetLastSystemError();
                 if (errno == LinuxNativeMethods.EINTR)
                     continue;
 
@@ -546,7 +543,7 @@ public sealed unsafe class LinuxPtyProcess : ITerminalPtyProcess
                     continue;
                 }
 
-                break;
+                throw new IOException($"PTY write failed (errno={errno}, sent={offset}).");
             }
         }
     }

@@ -266,15 +266,15 @@ public sealed class HarfBuzzArabicRenderer : IDisposable
                 bool hasArabic = ArabicUnicode.ContainsArabic(slice);
 
                 // If shaping is disabled explicitly on Arabic, render unshaped isolated forms cleanly.
-                string shapeInput = (hasArabic && !_enableArabicShaping) ? slice : slice;
+                string shapeInput = slice;
 
                 if (hasArabic && !_enableArabicShaping)
                 {
-                    // Reverse visually for RTL when HarfBuzz shaping is toggled off, char by char.
+                    // Direction is independent of shaping.
                     penX = ShapeAndEmitRun(
                         shapeInput,
                         seg.Start,
-                        isRightToLeft: false,
+                        isRightToLeft: visualRun.IsRightToLeft,
                         useArabicShaper: false,
                         seg.Style,
                         penX,

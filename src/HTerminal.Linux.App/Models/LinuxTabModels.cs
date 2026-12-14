@@ -47,7 +47,7 @@ public sealed class PaneNode : IDisposable
         control.ApplySettings(settings);
         control.AttachSession(session);
         control.PaneFocused += (_, _) => onFocused(node);
-        control.CommandSubmitted += (_, cmd) => onCommandSubmitted(cmd);
+
         control.StatusInfoChanged += (_, _) => onStateChanged?.Invoke();
 
         node.Session = session;
@@ -100,7 +100,7 @@ public sealed class PaneNode : IDisposable
     {
         if (IsLeaf)
         {
-            string? cwd = Session?.ReadState(s => s.CurrentWorkingDirectory);
+            string? cwd = Session?.CurrentWorkingDirectory;
             return new SavedPaneState
             {
                 IsLeaf = true,

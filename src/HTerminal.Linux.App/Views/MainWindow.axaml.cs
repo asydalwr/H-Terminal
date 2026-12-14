@@ -56,6 +56,19 @@ public partial class MainWindow : Window, IPluginContext
         BuildPaletteCommands();
         SetupDragDropPaste();
 
+        CommandDraft.TextChanged += (_, _) => RefreshHistorySuggestions(CommandDraft.Text ?? "");
+        CommandDraft.KeyDown += async (_, e) =>
+        {
+            if (e.Key != Key.Enter || _activeTab?.FocusedPane.Session is not { } session ||
+                string.IsNullOrWhiteSpace(CommandDraft.Text)) return;
+            e.Handled = true;
+            string command = CommandDraft.Text!;
+            if (command.Any(char.IsControl)) return;
+            OnCommandSubmitted(command);
+            CommandDraft.Text = "";
+            _activeTab.FocusedPane.TerminalView?.Focus();
+            await session.SendTextAsync(command + "\r");
+        };
         Opened += MainWindow_Opened;
         Closing += MainWindow_Closing;
         AddHandler(KeyDownEvent, MainWindow_KeyDown, RoutingStrategies.Tunnel);
@@ -152,7 +165,6 @@ public partial class MainWindow : Window, IPluginContext
             UpdateActivePaneDimensions,
             _ptyFactoryOverride);
 
-        WirePaneControl(leaf);
         string title = string.IsNullOrWhiteSpace(titleOverride) ? effective.Name : titleOverride;
         return OpenTabFromRoot(leaf, title, isPinned: false);
     }
@@ -531,6 +543,13 @@ public partial class MainWindow : Window, IPluginContext
             grid.Children.Add(first);
             grid.Children.Add(splitter);
             grid.Children.Add(second);
+            splitter.DragCompleted += (_, _) =>
+            {
+                double a = first.Bounds.Width, b = second.Bounds.Width;
+                if (node.SplitDirection != PaneSplitDirection.Horizontal)
+                    (a, b) = (first.Bounds.Height, second.Bounds.Height);
+                if (a + b > 0) node.SplitRatio = Math.Clamp(a / (a + b), 0.15, 0.85);
+            };
         }
         else
         {
@@ -552,6 +571,13 @@ public partial class MainWindow : Window, IPluginContext
             grid.Children.Add(first);
             grid.Children.Add(splitter);
             grid.Children.Add(second);
+            splitter.DragCompleted += (_, _) =>
+            {
+                double a = first.Bounds.Width, b = second.Bounds.Width;
+                if (node.SplitDirection != PaneSplitDirection.Horizontal)
+                    (a, b) = (first.Bounds.Height, second.Bounds.Height);
+                if (a + b > 0) node.SplitRatio = Math.Clamp(a / (a + b), 0.15, 0.85);
+            };
         }
 
         return grid;
@@ -576,18 +602,15 @@ public partial class MainWindow : Window, IPluginContext
     private void RefreshHistorySuggestions(string prefix)
     {
         SuggestionsPanel.Children.Clear();
+        CommandAssistBar.IsVisible = _settings.EnableCommandSuggestions;
         if (!_settings.EnableCommandSuggestions)
         {
             CommandAssistBar.IsVisible = false;
             return;
         }
 
-        var suggestions = _historyService.GetSuggestions(prefix, 6);
-        if (suggestions.Count == 0)
-        {
-            CommandAssistBar.IsVisible = false;
-            return;
-        }
+        var suggestions = string.IsNullOrWhiteSpace(prefix) ? Array.Empty<string>() : _historyService.GetSuggestions(prefix, 6);
+        if (suggestions.Count == 0) return;
 
         CommandAssistBar.IsVisible = true;
         foreach (string s in suggestions)
@@ -601,8 +624,8 @@ public partial class MainWindow : Window, IPluginContext
             btn.Click += (_, _) =>
             {
                 if (_activeTab?.FocusedPane.Session is { } sess)
-                    _ = sess.SendTextAsync(s);
-                _activeTab?.FocusedPane.TerminalView?.Focus();
+                    CommandDraft.Text = s;
+                CommandDraft.Focus();
             };
             SuggestionsPanel.Children.Add(btn);
         }

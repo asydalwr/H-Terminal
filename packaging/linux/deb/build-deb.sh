@@ -55,7 +55,7 @@ Section: x11
 Priority: optional
 Architecture: ${DEB_ARCH}
 Maintainer: Hayder Fuad <hayderfuad@hterminal.local>
-Homepage: https://github.com/hayderfuad/H-Terminal
+Homepage: https://github.com/asydalwr/H-Terminal
 Installed-Size: ${INSTALLED_KB}
 Depends: libc6 (>= 2.31), libstdc++6, libfontconfig1, libfreetype6, libx11-6, libice6, libsm6, zlib1g, libicu76 | libicu74 | libicu72 | libicu70 | libicu67
 Recommends: fonts-noto-core, fonts-dejavu-core, xdg-utils

@@ -126,7 +126,7 @@ public sealed class TerminalState : IVtActionHandler
 
     private void PrintSingleCell(string grapheme, byte width)
     {
-        if (width == 2 && CursorCol >= ActiveBuffer.Columns - 1 && AutoWrapMode)
+        if (!_wrapPending && width == 2 && CursorCol >= ActiveBuffer.Columns - 1 && AutoWrapMode)
         {
             // Wide character doesn't fit in the last column: pad last cell and wrap
             ActiveBuffer.SetCell(CursorRow, CursorCol, TerminalCell.Empty);
@@ -469,6 +469,16 @@ public sealed class TerminalState : IVtActionHandler
                     }
                     else
                     {
+                        if (_hyperlinks.Count >= 1024 && _nextHyperlinkId % 512 == 0)
+                        {
+                            var live = new HashSet<int>();
+                            foreach (var buffer in new[] { _primaryBuffer, _alternateBuffer })
+                                for (int row = 0; row < buffer.TotalLineCount; row++)
+                                    foreach (var cell in buffer.GetAbsoluteLine(row).Cells)
+                                        if (cell.HyperlinkId > 0) live.Add(cell.HyperlinkId);
+                            foreach (int key in _hyperlinks.Keys.Where(k => !live.Contains(k)).ToArray())
+                                _hyperlinks.Remove(key);
+                        }
                         int id = _nextHyperlinkId++;
                         _hyperlinks[id] = uri;
                         _activeHyperlinkId = id;

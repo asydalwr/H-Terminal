@@ -3,7 +3,7 @@ Version:        %{?_version}%{!?_version:2.0.0}
 Release:        1%{?dist}
 Summary:        A Modern Cross-Platform Terminal Emulator with Native Arabic RTL Support
 License:        MIT
-URL:            https://github.com/hayderfuad/H-Terminal
+URL:            https://github.com/asydalwr/H-Terminal
 Packager:       Hayder Fuad <hayderfuad@hterminal.local>
 
 Requires:       fontconfig

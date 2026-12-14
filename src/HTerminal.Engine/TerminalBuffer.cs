@@ -12,6 +12,18 @@ public sealed class TerminalLine
     public bool IsWrapped { get; set; }
     public long Revision { get; set; }
 
+    private TerminalLine? _snapshot;
+    internal TerminalLine Snapshot()
+    {
+        if (_snapshot == null || _snapshot.Revision != Revision || _snapshot.IsWrapped != IsWrapped)
+        {
+            _snapshot = (TerminalLine)MemberwiseClone();
+            _snapshot._snapshot = null;
+            _snapshot.Cells = (TerminalCell[])Cells.Clone();
+        }
+        return _snapshot;
+    }
+
     public TerminalLine(int columns)
     {
         Cells = new TerminalCell[columns];
@@ -201,7 +213,7 @@ public sealed class TerminalBuffer
         var result = new List<TerminalLine>(Rows);
 
         for (int i = 0; i < Rows && (start + i) < total; i++)
-            result.Add(GetAbsoluteLine(start + i));
+            result.Add(GetAbsoluteLine(start + i).Snapshot());
 
         return result;
     }
@@ -345,7 +357,11 @@ public sealed class TerminalBuffer
     {
         var sb = new StringBuilder();
         for (int i = 0; i < TotalLineCount; i++)
-            sb.AppendLine(GetAbsoluteLine(i).GetLogicalText());
+        {
+            var line = GetAbsoluteLine(i);
+            sb.Append(line.GetLogicalText());
+            if (!line.IsWrapped) sb.AppendLine();
+        }
         return sb.ToString();
     }
 

@@ -186,13 +186,14 @@ public partial class MainWindow : Window, IPluginContext
     private void WireLeafSessionEvents(TabItemModel tab, PaneNode leaf)
     {
         if (leaf.Session is null) return;
+        var trackedSession = leaf.Session;
         string baseName = leaf.Profile?.Name ?? "H-Terminal";
 
         leaf.Session.TitleChanged += (_, newTitle) =>
         {
             Dispatcher.BeginInvoke(() =>
             {
-                if (ReferenceEquals(tab.ActivePane, leaf))
+                if (ReferenceEquals(tab.ActivePane.Session, trackedSession))
                 {
                     tab.Title = string.IsNullOrWhiteSpace(newTitle) ? baseName : newTitle;
                     RebuildTabsBar();
@@ -204,7 +205,7 @@ public partial class MainWindow : Window, IPluginContext
         {
             Dispatcher.BeginInvoke(() =>
             {
-                if (ReferenceEquals(_activeTab, tab) && ReferenceEquals(tab.ActivePane, leaf))
+                if (ReferenceEquals(_activeTab, tab) && ReferenceEquals(tab.ActivePane.Session, trackedSession))
                     StatusCwdText.Text = cwd;
             });
         };
@@ -213,7 +214,7 @@ public partial class MainWindow : Window, IPluginContext
         {
             Dispatcher.BeginInvoke(() =>
             {
-                if (ReferenceEquals(_activeTab, tab) && ReferenceEquals(tab.ActivePane, leaf))
+                if (ReferenceEquals(_activeTab, tab) && ReferenceEquals(tab.ActivePane.Session, trackedSession))
                     StatusProfileText.Text = $"{baseName} (انتهت: {code})";
             });
         };
@@ -222,7 +223,7 @@ public partial class MainWindow : Window, IPluginContext
         {
             leaf.Viewport.StatusInfoChanged += (_, gridText) =>
             {
-                if (ReferenceEquals(_activeTab, tab) && ReferenceEquals(tab.ActivePane, leaf))
+                if (ReferenceEquals(_activeTab, tab) && ReferenceEquals(tab.ActivePane.Session, trackedSession))
                     StatusGridText.Text = gridText;
             };
         }
