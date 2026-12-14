@@ -30,10 +30,15 @@ jobs:
       - name: Run Windows Unit, Arabic, Performance & ConPTY Integration Tests
         run: |
           dotnet test tests/HTerminal.UnitTests/HTerminal.UnitTests.csproj -c Release --no-build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet test tests/HTerminal.ArabicTests/HTerminal.ArabicTests.csproj -c Release --no-build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet test tests/HTerminal.PerformanceTests/HTerminal.PerformanceTests.csproj -c Release --no-build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet test tests/HTerminal.IntegrationTests/HTerminal.IntegrationTests.csproj -c Release --no-build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet test tests/HTerminal.AvaloniaTests/HTerminal.AvaloniaTests.csproj -c Release --no-build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Publish Windows Portable & Installer
         shell: pwsh

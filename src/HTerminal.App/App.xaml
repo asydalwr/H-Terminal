@@ -11,6 +11,7 @@
             <SolidColorBrush x:Key="ThemeForegroundBrush" Color="#E3ECF7"/>
             <SolidColorBrush x:Key="ThemeMutedBrush" Color="#9DAFC6"/>
             <SolidColorBrush x:Key="ThemeAccentBrush" Color="#5DE4C7"/>
+            <SolidColorBrush x:Key="ThemeAccentTextBrush" Color="#000000"/>
             <SolidColorBrush x:Key="ThemeBorderBrush" Color="#2B4058"/>
             <SolidColorBrush x:Key="ThemeHoverBrush" Color="#22808080"/>
             <SolidColorBrush x:Key="ThemePressedBrush" Color="#38808080"/>
@@ -74,8 +75,16 @@
 
             <Style TargetType="Button" x:Key="FluentPrimaryButton" BasedOn="{StaticResource FluentActionButton}">
                 <Setter Property="Background" Value="{DynamicResource ThemeAccentBrush}"/>
-                <Setter Property="Foreground" Value="#FFFFFF"/>
+                <Setter Property="Foreground" Value="{DynamicResource ThemeAccentTextBrush}"/>
                 <Setter Property="BorderBrush" Value="{DynamicResource ThemeAccentBrush}"/>
+                <Style.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True">
+                        <Setter Property="Foreground" Value="{DynamicResource ThemeForegroundBrush}"/>
+                    </Trigger>
+                    <Trigger Property="IsPressed" Value="True">
+                        <Setter Property="Foreground" Value="{DynamicResource ThemeForegroundBrush}"/>
+                    </Trigger>
+                </Style.Triggers>
             </Style>
         </ResourceDictionary>
     </Application.Resources>

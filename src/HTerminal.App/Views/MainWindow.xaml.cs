@@ -119,6 +119,10 @@ public partial class MainWindow : Window, IPluginContext
         UpdateDynamicResourceBrush("ThemeForegroundBrush", theme.ForegroundHex);
         UpdateDynamicResourceBrush("ThemeMutedBrush", theme.MutedForegroundHex);
         UpdateDynamicResourceBrush("ThemeAccentBrush", theme.AccentHex);
+        var accentRgb = TerminalColor.FromHex(theme.AccentHex);
+        var accentColor = Color.FromRgb(accentRgb.R, accentRgb.G, accentRgb.B);
+        double luminance = 0.2126 * accentColor.ScR + 0.7152 * accentColor.ScG + 0.0722 * accentColor.ScB;
+        UpdateDynamicResourceBrush("ThemeAccentTextBrush", luminance > 0.179 ? "#000000" : "#FFFFFF");
         UpdateDynamicResourceBrush("ThemeBorderBrush", theme.BorderHex);
 
         var hoverColor = theme.IsDark ? Color.FromArgb(34, 255, 255, 255) : Color.FromArgb(24, 0, 0, 0);
