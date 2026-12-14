@@ -13,7 +13,7 @@
    - Clicking terminal hyperlinks (`Ctrl+Click`) strictly validates `http://` or `https://` schemes (`SecurityGuard.IsSafeHttpUrl`) before launching `xdg-open` (Linux) or shell open (Windows), preventing `file://` or arbitrary protocol handler exploits.
 4. **Zero Telemetry & Local-Only Diagnostics:**
    - No background HTTP telemetry, analytics, or update polling.
-   - `StructuredLogger` writes bounded (`500` in-memory + daily `.jsonl`) diagnostic logs strictly locally (`%LOCALAPPDATA%\HTerminal\logs` on Windows; `$XDG_STATE_HOME/hterminal/logs` on Linux).
+   - `StructuredLogger` writes bounded (`500` in-memory + daily `.jsonl`) diagnostic logs strictly locally (`%LOCALAPPDATA%\HTerminal\logs` on Windows; `$XDG_DATA_HOME/hterminal/logs` on Linux).
 5. **Plugin Surface Awareness:**
    - External plugins (`*.HTerminalPlugin.dll`) are loaded only from the user's explicit local plugins directory (`%LOCALAPPDATA%\HTerminal\plugins` or `$XDG_DATA_HOME/hterminal/plugins`) and never auto-downloaded from remote sources.
 

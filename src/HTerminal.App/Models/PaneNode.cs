@@ -66,7 +66,7 @@ public sealed class PaneNode : IDisposable
             if (sender is TerminalViewportControl vp)
                 onViewportFocused(vp);
         };
-        viewport.CommandSubmitted += (_, cmd) => onCommand(cmd, effectiveProfile);
+
         return node;
     }
 

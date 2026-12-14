@@ -81,7 +81,11 @@ public sealed class ConPtyProcess : ITerminalPtyProcess
         ProcessId = fallbackProcess.Id;
         IsConPtyMode = false;
         InputStream = fallbackProcess.StandardInput.BaseStream;
-        OutputStream = fallbackProcess.StandardOutput.BaseStream;
+        var pipe = new System.IO.Pipes.AnonymousPipeServerStream(System.IO.Pipes.PipeDirection.In);
+        var sink = new System.IO.Pipes.AnonymousPipeClientStream(System.IO.Pipes.PipeDirection.Out,
+            pipe.ClientSafePipeHandle);
+        OutputStream = pipe;
+        _ = MergeOutputAsync(fallbackProcess, sink);
 
         fallbackProcess.EnableRaisingEvents = true;
         fallbackProcess.Exited += (_, _) =>
@@ -90,6 +94,31 @@ public sealed class ConPtyProcess : ITerminalPtyProcess
             try { ExitCode = fallbackProcess.ExitCode; } catch { ExitCode = -1; }
             Exited?.Invoke(this, ExitCode ?? -1);
         };
+    }
+
+    private static async Task MergeOutputAsync(Process process, Stream sink)
+    {
+        using (sink)
+        using (var gate = new SemaphoreSlim(1))
+        {
+            async Task Copy(Stream source)
+            {
+                byte[] block = new byte[8192];
+                try
+                {
+                    int n;
+                    while ((n = await source.ReadAsync(block).ConfigureAwait(false)) > 0)
+                    {
+                        await gate.WaitAsync().ConfigureAwait(false);
+                        try { await sink.WriteAsync(block.AsMemory(0, n)).ConfigureAwait(false); }
+                        finally { gate.Release(); }
+                    }
+                }
+                catch (IOException) { }
+                catch (ObjectDisposedException) { }
+            }
+            await Task.WhenAll(Copy(process.StandardOutput.BaseStream), Copy(process.StandardError.BaseStream));
+        }
     }
 
     public static ConPtyProcess Start(PtyStartOptions options)

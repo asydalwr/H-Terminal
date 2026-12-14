@@ -25,7 +25,9 @@ namespace HTerminal.App.Views;
 public partial class MainWindow : Window, IPluginContext
 {
     private readonly SettingsService _settingsService = new();
-    private readonly HistoryService _historyService = new();
+    private static readonly HistoryService _historyService = new();
+    private SavedSessionSnapshot? _initialWindow;
+    private bool _additional;
     private readonly SessionRestoreService _sessionRestoreService = new();
     private readonly ProfileService _profileService = new();
     private readonly PluginManager _pluginManager = new();
@@ -72,7 +74,7 @@ public partial class MainWindow : Window, IPluginContext
         bool restored = false;
         if (_settings.RestoreSessionsOnStartup)
         {
-            var snap = _sessionRestoreService.Load();
+            var snap = _additional ? _initialWindow : _sessionRestoreService.Load();
             if (snap is not null && snap.Tabs.Count > 0)
             {
                 foreach (var saved in snap.Tabs)
@@ -98,6 +100,9 @@ public partial class MainWindow : Window, IPluginContext
                 if (snap.ActiveTabIndex >= 0 && snap.ActiveTabIndex < _tabs.Count)
                     SelectTab(_tabs[snap.ActiveTabIndex]);
                 restored = _tabs.Count > 0;
+                if (!_additional)
+                    foreach (var savedWindow in snap.AdditionalWindows ?? [])
+                        new MainWindow { _additional = true, _initialWindow = savedWindow }.Show();
             }
         }
 
@@ -114,6 +119,10 @@ public partial class MainWindow : Window, IPluginContext
         UpdateDynamicResourceBrush("ThemeForegroundBrush", theme.ForegroundHex);
         UpdateDynamicResourceBrush("ThemeMutedBrush", theme.MutedForegroundHex);
         UpdateDynamicResourceBrush("ThemeAccentBrush", theme.AccentHex);
+        var accentRgb = TerminalColor.FromHex(theme.AccentHex);
+        var accentColor = Color.FromRgb(accentRgb.R, accentRgb.G, accentRgb.B);
+        double luminance = 0.2126 * accentColor.ScR + 0.7152 * accentColor.ScG + 0.0722 * accentColor.ScB;
+        UpdateDynamicResourceBrush("ThemeAccentTextBrush", luminance > 0.179 ? "#000000" : "#FFFFFF");
         UpdateDynamicResourceBrush("ThemeBorderBrush", theme.BorderHex);
 
         var hoverColor = theme.IsDark ? Color.FromArgb(34, 255, 255, 255) : Color.FromArgb(24, 0, 0, 0);
@@ -186,13 +195,14 @@ public partial class MainWindow : Window, IPluginContext
     private void WireLeafSessionEvents(TabItemModel tab, PaneNode leaf)
     {
         if (leaf.Session is null) return;
+        var trackedSession = leaf.Session;
         string baseName = leaf.Profile?.Name ?? "H-Terminal";
 
         leaf.Session.TitleChanged += (_, newTitle) =>
         {
             Dispatcher.BeginInvoke(() =>
             {
-                if (ReferenceEquals(tab.ActivePane, leaf))
+                if (ReferenceEquals(tab.ActivePane.Session, trackedSession))
                 {
                     tab.Title = string.IsNullOrWhiteSpace(newTitle) ? baseName : newTitle;
                     RebuildTabsBar();
@@ -204,7 +214,7 @@ public partial class MainWindow : Window, IPluginContext
         {
             Dispatcher.BeginInvoke(() =>
             {
-                if (ReferenceEquals(_activeTab, tab) && ReferenceEquals(tab.ActivePane, leaf))
+                if (ReferenceEquals(_activeTab, tab) && ReferenceEquals(tab.ActivePane.Session, trackedSession))
                     StatusCwdText.Text = cwd;
             });
         };
@@ -213,7 +223,7 @@ public partial class MainWindow : Window, IPluginContext
         {
             Dispatcher.BeginInvoke(() =>
             {
-                if (ReferenceEquals(_activeTab, tab) && ReferenceEquals(tab.ActivePane, leaf))
+                if (ReferenceEquals(_activeTab, tab) && ReferenceEquals(tab.ActivePane.Session, trackedSession))
                     StatusProfileText.Text = $"{baseName} (انتهت: {code})";
             });
         };
@@ -222,7 +232,7 @@ public partial class MainWindow : Window, IPluginContext
         {
             leaf.Viewport.StatusInfoChanged += (_, gridText) =>
             {
-                if (ReferenceEquals(_activeTab, tab) && ReferenceEquals(tab.ActivePane, leaf))
+                if (ReferenceEquals(_activeTab, tab) && ReferenceEquals(tab.ActivePane.Session, trackedSession))
                     StatusGridText.Text = gridText;
             };
         }
@@ -301,7 +311,7 @@ public partial class MainWindow : Window, IPluginContext
                 Background = isActive ? activeBg : Brushes.Transparent,
                 BorderBrush = isActive ? accent : Brushes.Transparent,
                 BorderThickness = isActive ? new Thickness(0, 0, 0, 2) : new Thickness(0),
-                CornerRadius = new CornerRadius(6, 6, 0, 0),
+                CornerRadius = new CornerRadius(9),
                 Padding = new Thickness(10, 4, 6, 4),
                 Margin = new Thickness(2, 0, 2, 0),
                 Cursor = Cursors.Hand,
@@ -785,7 +795,8 @@ public partial class MainWindow : Window, IPluginContext
         if (string.IsNullOrWhiteSpace(cmd) || _activeTab?.ActivePane.Session is null) return;
 
         string profId = _activeTab.ActivePane.Profile?.Id ?? "default";
-        _historyService.RecordCommand(cmd, profId);
+        if (cmd.Any(char.IsControl)) return;
+        if (_settings.EnableCommandSuggestions) _historyService.RecordCommand(cmd, profId);
         QuickCommandInput.Clear();
         SuggestionsPanel.Children.Clear();
 
@@ -839,7 +850,7 @@ public partial class MainWindow : Window, IPluginContext
 
     private void OpenAdditionalWindow()
     {
-        var win = new MainWindow();
+        var win = new MainWindow() { _additional = true };
         win.Show();
     }
 
@@ -1029,7 +1040,7 @@ public partial class MainWindow : Window, IPluginContext
                     RootPane = t.RootPane.ToSavedState(_settings.DefaultProfileId)
                 }).ToList()
             };
-            _sessionRestoreService.Save(snap);
+            _sessionRestoreService.SaveWindow(snap);
         }
 
         foreach (var tab in _tabs)

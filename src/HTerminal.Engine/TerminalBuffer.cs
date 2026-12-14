@@ -12,6 +12,18 @@ public sealed class TerminalLine
     public bool IsWrapped { get; set; }
     public long Revision { get; set; }
 
+    private TerminalLine? _snapshot;
+    internal TerminalLine Snapshot()
+    {
+        if (_snapshot == null || _snapshot.Revision != Revision || _snapshot.IsWrapped != IsWrapped)
+        {
+            _snapshot = (TerminalLine)MemberwiseClone();
+            _snapshot._snapshot = null;
+            _snapshot.Cells = (TerminalCell[])Cells.Clone();
+        }
+        return _snapshot;
+    }
+
     public TerminalLine(int columns)
     {
         Cells = new TerminalCell[columns];
@@ -201,7 +213,7 @@ public sealed class TerminalBuffer
         var result = new List<TerminalLine>(Rows);
 
         for (int i = 0; i < Rows && (start + i) < total; i++)
-            result.Add(GetAbsoluteLine(start + i));
+            result.Add(GetAbsoluteLine(start + i).Snapshot());
 
         return result;
     }
@@ -316,6 +328,62 @@ public sealed class TerminalBuffer
         Revision++;
     }
 
+    // Repack visible logical rows, keeping wide pairs atomic. Older history
+    // retains its original widths to avoid reflowing thousands of rows per drag.
+    internal (int Row, int Col, bool Pending) Reflow(int width, int height, int row, int col, bool pending)
+    {
+        width = Math.Max(2, width);
+        height = Math.Max(2, height);
+        if (width == Columns && height == Rows) return (row, col, pending);
+        var output = new List<TerminalLine>();
+        TerminalLine current = new(width);
+        int x = 0, cy = 0, cx = 0;
+        void Flush(bool wrapped)
+        {
+            current.IsWrapped = wrapped;
+            output.Add(current);
+            current = new TerminalLine(width);
+            x = 0;
+        }
+        for (int r = 0; r < Rows; r++)
+        {
+            var line = _screen[r];
+            int end = Columns;
+            while (end > 0 && line.Cells[end - 1].IsEmpty &&
+                   !line.Cells[end - 1].IsWideContinuation &&
+                   line.Cells[end - 1].Background.Kind == ColorKind.Default) end--;
+            if (r == row) end = Math.Max(end, col + (pending ? 1 : 0));
+            for (int c = 0; c < end; c++)
+            {
+                var cell = line.Cells[c];
+                if (cell.IsWideContinuation) continue;
+                bool pair = cell.Width == 2 && c + 1 < Columns && line.Cells[c + 1].IsWideContinuation;
+                if (x + (pair ? 2 : 1) > width) Flush(true);
+                if (r == row && !pending && (c == col || (pair && col == c + 1)))
+                    (cy, cx) = (output.Count, x + col - c);
+                current.Cells[x++] = cell;
+                if (pair) current.Cells[x++] = line.Cells[c + 1];
+            }
+            if (r == row && (pending || col >= end)) (cy, cx) = (output.Count, x);
+            if (!line.IsWrapped || r == Rows - 1) Flush(false);
+        }
+        while (output.Count > height && output.Count > cy + 1 &&
+               output[^1].Cells.All(c => c.IsEmpty && c.Background.Kind == ColorKind.Default))
+            output.RemoveAt(output.Count - 1);
+        int skip = Math.Max(0, output.Count - height);
+        for (int n = 0; n < skip && _maxScrollback > 0; n++)
+        {
+            _scrollbackRing[(_scrollbackHead + _scrollbackCount) % _maxScrollback] = output[n];
+            if (_scrollbackCount < _maxScrollback) _scrollbackCount++;
+            else _scrollbackHead = (_scrollbackHead + 1) % _maxScrollback;
+        }
+        _screen = output.Skip(skip).ToArray();
+        Columns = width;
+        Rows = _screen.Length;
+        Resize(width, height);
+        return (Math.Max(0, cy - skip), Math.Min(cx, width - 1), cx == width);
+    }
+
     public void Resize(int newColumns, int newRows)
     {
         newColumns = Math.Max(2, newColumns);
@@ -345,7 +413,11 @@ public sealed class TerminalBuffer
     {
         var sb = new StringBuilder();
         for (int i = 0; i < TotalLineCount; i++)
-            sb.AppendLine(GetAbsoluteLine(i).GetLogicalText());
+        {
+            var line = GetAbsoluteLine(i);
+            sb.Append(line.GetLogicalText());
+            if (!line.IsWrapped) sb.AppendLine();
+        }
         return sb.ToString();
     }
 

@@ -144,7 +144,6 @@ public sealed class TerminalViewportControl : FrameworkElement
     private readonly TextFormatter _textFormatter = TextFormatter.Create(TextFormattingMode.Ideal);
     private readonly Dictionary<TerminalLine, CachedLineEntry> _lineCache = new();
     private readonly Dictionary<uint, SolidColorBrush> _brushCache = new();
-    private readonly StringBuilder _typedCommandBuffer = new();
 
     private TerminalSession? _session;
     private AppSettings _settings = SettingsService.CreateDefaultSettings();
@@ -175,7 +174,6 @@ public sealed class TerminalViewportControl : FrameworkElement
     private List<(int AbsoluteLine, int Column, int Length)> _searchMatches = [];
     private int _activeSearchMatchIndex = -1;
 
-    public event EventHandler<string>? CommandSubmitted;
     public event EventHandler<string>? StatusInfoChanged;
     public event EventHandler? PaneFocused;
 
@@ -904,22 +902,6 @@ public sealed class TerminalViewportControl : FrameworkElement
         _scrollOffset = 0;
         _hasSelection = false;
 
-        if (e.Text == "\r" || e.Text == "\n")
-        {
-            string cmd = _typedCommandBuffer.ToString();
-            _typedCommandBuffer.Clear();
-            if (!string.IsNullOrWhiteSpace(cmd))
-                CommandSubmitted?.Invoke(this, cmd);
-        }
-        else if (e.Text == "\b")
-        {
-            if (_typedCommandBuffer.Length > 0) _typedCommandBuffer.Length--;
-        }
-        else if (!char.IsControl(e.Text[0]))
-        {
-            _typedCommandBuffer.Append(e.Text);
-        }
-
         _ = _session.SendTextAsync(e.Text);
         e.Handled = true;
     }
@@ -937,7 +919,6 @@ public sealed class TerminalViewportControl : FrameworkElement
         // Ctrl+Break / Ctrl+Pause interrupt
         if ((mods & TerminalModifiers.Control) != 0 && (e.Key == Key.Cancel || e.Key == Key.Pause))
         {
-            _typedCommandBuffer.Clear();
             _ = _session.SendCtrlBreakAsync();
             e.Handled = true;
             return;
@@ -967,8 +948,6 @@ public sealed class TerminalViewportControl : FrameworkElement
                 e.Handled = true;
                 return;
             }
-            if (letter == 'C')
-                _typedCommandBuffer.Clear();
             _ = _session.SendBytesAsync(InputEncoder.EncodeControlChar(letter));
             e.Handled = true;
             return;
@@ -1007,13 +986,6 @@ public sealed class TerminalViewportControl : FrameworkElement
 
         if (mapped.HasValue)
         {
-            if (mapped.Value == TerminalKey.Enter)
-            {
-                string cmd = _typedCommandBuffer.ToString();
-                _typedCommandBuffer.Clear();
-                if (!string.IsNullOrWhiteSpace(cmd))
-                    CommandSubmitted?.Invoke(this, cmd);
-            }
             _scrollOffset = 0;
             _ = _session.SendKeyAsync(mapped.Value, mods);
             e.Handled = true;

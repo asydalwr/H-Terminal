@@ -14,15 +14,15 @@ public static class ThemeCatalog
             Id = "dark-fluent",
             Name = "H-Terminal Dark (Fluent)",
             IsDark = true,
-            BackgroundHex = "#12141A",
-            SurfaceHex = "#1B1F2A",
-            ChromeHex = "#0D0F14",
-            ForegroundHex = "#E8ECF2",
-            MutedForegroundHex = "#94A3B8",
-            AccentHex = "#3B82F6",
-            BorderHex = "#2A3142",
-            CursorHex = "#60A5FA",
-            SelectionHex = "#2563EB"
+            BackgroundHex = "#0B1220",
+            SurfaceHex = "#19283C",
+            ChromeHex = "#111D30",
+            ForegroundHex = "#E3ECF7",
+            MutedForegroundHex = "#9DAFC6",
+            AccentHex = "#5DE4C7",
+            BorderHex = "#2B4058",
+            CursorHex = "#5DE4C7",
+            SelectionHex = "#234F69"
         },
         new TerminalTheme
         {

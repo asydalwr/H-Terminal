@@ -3,7 +3,7 @@
 #define MyAppName "H-Terminal"
 #define MyAppVersion "2.0.0"
 #define MyAppPublisher "Hayder Fuad"
-#define MyAppURL "https://github.com/hayderfuad/H-Terminal"
+#define MyAppURL "https://github.com/asydalwr/H-Terminal"
 #define MyAppExeName "H-Terminal.exe"
 
 [Setup]

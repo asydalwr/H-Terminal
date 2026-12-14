@@ -73,11 +73,16 @@ public sealed class TerminalState : IVtActionHandler
 
     public void Resize(int columns, int rows)
     {
-        _primaryBuffer.Resize(columns, rows);
+        if (_useAlternateBuffer)
+        {
+            (_savedRow, _savedCol, _savedWrapPending) = _primaryBuffer.Reflow(columns, rows, _savedRow, _savedCol, _savedWrapPending);
+            CursorRow = Math.Clamp(CursorRow, 0, Math.Max(1, rows - 1));
+            CursorCol = Math.Clamp(CursorCol, 0, Math.Max(1, columns - 1));
+            _wrapPending = false;
+        }
+        else
+            (CursorRow, CursorCol, _wrapPending) = _primaryBuffer.Reflow(columns, rows, CursorRow, CursorCol, _wrapPending);
         _alternateBuffer.Resize(columns, rows);
-        CursorRow = Math.Clamp(CursorRow, 0, ActiveBuffer.Rows - 1);
-        CursorCol = Math.Clamp(CursorCol, 0, ActiveBuffer.Columns - 1);
-        _wrapPending = false;
         BufferMutated?.Invoke(this, EventArgs.Empty);
     }
 
@@ -126,7 +131,7 @@ public sealed class TerminalState : IVtActionHandler
 
     private void PrintSingleCell(string grapheme, byte width)
     {
-        if (width == 2 && CursorCol >= ActiveBuffer.Columns - 1 && AutoWrapMode)
+        if (!_wrapPending && width == 2 && CursorCol >= ActiveBuffer.Columns - 1 && AutoWrapMode)
         {
             // Wide character doesn't fit in the last column: pad last cell and wrap
             ActiveBuffer.SetCell(CursorRow, CursorCol, TerminalCell.Empty);
@@ -469,6 +474,16 @@ public sealed class TerminalState : IVtActionHandler
                     }
                     else
                     {
+                        if (_hyperlinks.Count >= 1024 && (_nextHyperlinkId - 1) % 512 == 0)
+                        {
+                            var live = new HashSet<int>();
+                            foreach (var buffer in new[] { _primaryBuffer, _alternateBuffer })
+                                for (int row = 0; row < buffer.TotalLineCount; row++)
+                                    foreach (var cell in buffer.GetAbsoluteLine(row).Cells)
+                                        if (cell.HyperlinkId > 0) live.Add(cell.HyperlinkId);
+                            foreach (int key in _hyperlinks.Keys.Where(k => !live.Contains(k)).ToArray())
+                                _hyperlinks.Remove(key);
+                        }
                         int id = _nextHyperlinkId++;
                         _hyperlinks[id] = uri;
                         _activeHyperlinkId = id;

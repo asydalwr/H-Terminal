@@ -20,7 +20,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '8.0.x'
+          dotnet-version: |
+            8.0.x
+            10.0.x
 
       - name: Restore and Build Full Solution
         run: dotnet build H-Terminal.sln -c Release
@@ -28,14 +30,32 @@ jobs:
       - name: Run Windows Unit, Arabic, Performance & ConPTY Integration Tests
         run: |
           dotnet test tests/HTerminal.UnitTests/HTerminal.UnitTests.csproj -c Release --no-build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet test tests/HTerminal.ArabicTests/HTerminal.ArabicTests.csproj -c Release --no-build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet test tests/HTerminal.PerformanceTests/HTerminal.PerformanceTests.csproj -c Release --no-build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet test tests/HTerminal.IntegrationTests/HTerminal.IntegrationTests.csproj -c Release --no-build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet test tests/HTerminal.AvaloniaTests/HTerminal.AvaloniaTests.csproj -c Release --no-build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Publish Windows Portable & Installer
         shell: pwsh
         run: .\scripts\publish.ps1
+
+      - name: Sign and verify x64 preview with ephemeral self-signed certificate
+        timeout-minutes: 5
+        if: github.event_name == 'pull_request'
+        shell: pwsh
+        run: ./scripts/sign-preview.ps1
+
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request'
+        with:
+          name: H-Terminal-2.0.0-x64-self-signed
+          path: signed/
+          if-no-files-found: error
 
       - name: Upload Windows Artifacts
         uses: actions/upload-artifact@v4
@@ -49,7 +69,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '8.0.x'
+          dotnet-version: |
+            8.0.x
+            10.0.x
 
       - name: Install Native Shells, Arabic Fonts, and Packaging Tools
         run: |
@@ -91,7 +113,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '8.0.x'
+          dotnet-version: |
+            8.0.x
+            10.0.x
 
       - name: Install ARM64 Test & Packaging Dependencies
         run: |
@@ -116,14 +140,15 @@ jobs:
 
   fedora-rpm-package-verify:
     runs-on: ubuntu-24.04
-    container: fedora:41
+    container: fedora:43
     steps:
       - uses: actions/checkout@v4
-      - name: Install .NET 8 SDK & rpmbuild on Fedora 41
-        run: dnf install -y dotnet-sdk-8.0 rpm-build findutils
+      - name: Install .NET 10 SDK and rpmbuild
+        run: dnf install -y dotnet-sdk-10.0 rpm-build findutils
 
       - name: Publish & Build Fedora/RHEL RPM
         run: |
+          dotnet --info
           dotnet publish src/HTerminal.Linux.App/HTerminal.Linux.App.csproj -c Release -r linux-x64 --self-contained true -p:PublishSingleFile=false -o out-fedora
           chmod +x packaging/linux/rpm/build-rpm.sh
           ./packaging/linux/rpm/build-rpm.sh out-fedora ${{ env.HTERMINAL_VERSION }} x86_64 release/linux/rpm

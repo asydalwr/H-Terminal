@@ -5,10 +5,10 @@ pkgver=2.0.0
 pkgrel=1
 pkgdesc="A Modern Cross-Platform Terminal Emulator with Native Arabic RTL Support"
 arch=('x86_64' 'aarch64')
-url="https://github.com/hayderfuad/H-Terminal"
+url="https://github.com/asydalwr/H-Terminal"
 license=('MIT')
 depends=('fontconfig' 'freetype2' 'libx11' 'libice' 'libsm' 'icu' 'zlib')
-makedepends=('dotnet-sdk-8.0')
+makedepends=('dotnet-sdk')
 optdepends=(
   'noto-fonts: recommended Arabic and Emoji font coverage'
   'ttf-dejavu: fallback monospace and Arabic glyphs'
@@ -20,7 +20,7 @@ build() {
   if [ "${CARCH}" = "aarch64" ]; then
     rid="linux-arm64"
   fi
-  dotnet publish "${srcdir}/../../../src/HTerminal.Linux.App/HTerminal.Linux.App.csproj" \
+  dotnet publish "${startdir}/../../../src/HTerminal.Linux.App/HTerminal.Linux.App.csproj" \
     -c Release -r "${rid}" --self-contained true \
     -p:PublishSingleFile=false -p:DebugType=None \
     -o "${srcdir}/publish-out"
@@ -32,13 +32,13 @@ package() {
   chmod 0755 "${pkgdir}/opt/h-terminal/h-terminal"
   ln -s "/opt/h-terminal/h-terminal" "${pkgdir}/usr/bin/h-terminal"
 
-  install -Dm644 "${srcdir}/../../../assets/linux/h-terminal.desktop" "${pkgdir}/usr/share/applications/h-terminal.desktop"
-  install -Dm644 "${srcdir}/../../../assets/linux/io.github.hayderfuad.HTerminal.metainfo.xml" "${pkgdir}/usr/share/metainfo/io.github.hayderfuad.HTerminal.metainfo.xml"
-  install -Dm644 "${srcdir}/../../../assets/branding/linux/hicolor/scalable/apps/h-terminal.svg" "${pkgdir}/usr/share/icons/hicolor/scalable/apps/h-terminal.svg"
+  install -Dm644 "${startdir}/../../../assets/linux/h-terminal.desktop" "${pkgdir}/usr/share/applications/h-terminal.desktop"
+  install -Dm644 "${startdir}/../../../assets/linux/io.github.hayderfuad.HTerminal.metainfo.xml" "${pkgdir}/usr/share/metainfo/io.github.hayderfuad.HTerminal.metainfo.xml"
+  install -Dm644 "${startdir}/../../../assets/branding/linux/hicolor/scalable/apps/h-terminal.svg" "${pkgdir}/usr/share/icons/hicolor/scalable/apps/h-terminal.svg"
   for sz in 16 24 32 48 64 128 256 512; do
-    install -Dm644 "${srcdir}/../../../assets/branding/linux/hicolor/${sz}x${sz}/apps/h-terminal.png" "${pkgdir}/usr/share/icons/hicolor/${sz}x${sz}/apps/h-terminal.png"
+    install -Dm644 "${startdir}/../../../assets/branding/linux/hicolor/${sz}x${sz}/apps/h-terminal.png" "${pkgdir}/usr/share/icons/hicolor/${sz}x${sz}/apps/h-terminal.png"
   done
-  install -Dm644 "${srcdir}/../../../packaging/linux/man/h-terminal.1" "${pkgdir}/usr/share/man/man1/h-terminal.1"
-  install -Dm644 "${srcdir}/../../../LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
-  install -Dm644 "${srcdir}/../../../THIRD_PARTY_NOTICES.md" "${pkgdir}/usr/share/licenses/${pkgname}/THIRD_PARTY_NOTICES.md"
+  install -Dm644 "${startdir}/../../../packaging/linux/man/h-terminal.1" "${pkgdir}/usr/share/man/man1/h-terminal.1"
+  install -Dm644 "${startdir}/../../../LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+  install -Dm644 "${startdir}/../../../THIRD_PARTY_NOTICES.md" "${pkgdir}/usr/share/licenses/${pkgname}/THIRD_PARTY_NOTICES.md"
 }

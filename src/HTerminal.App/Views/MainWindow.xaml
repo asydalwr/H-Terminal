@@ -15,11 +15,11 @@
 
     <Grid x:Name="RootGrid">
         <Grid.RowDefinitions>
-            <RowDefinition Height="44"/>
+            <RowDefinition Height="54"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
-            <RowDefinition Height="28"/>
+            <RowDefinition Height="34"/>
         </Grid.RowDefinitions>
 
         <Border x:Name="ChromeBar" Grid.Row="0"
@@ -84,12 +84,12 @@
             <ContentControl x:Name="WorkspaceHost"/>
 
             <Border x:Name="CommandPaletteOverlay" Visibility="Collapsed" VerticalAlignment="Top" HorizontalAlignment="Center"
-                    Width="580" Margin="0,24,0,0"
+                    Width="584" Margin="0,38,0,0"
                     Background="{DynamicResource ThemeSurfaceBrush}"
                     BorderBrush="{DynamicResource ThemeAccentBrush}"
-                    BorderThickness="1.5" CornerRadius="10" Padding="12">
+                    BorderThickness="1.5" CornerRadius="16" Padding="20">
                 <StackPanel>
-                    <TextBlock Text="لوحة الأوامر — Command Palette" FontSize="11" Foreground="{DynamicResource ThemeMutedBrush}" Margin="0,0,0,6"/>
+                    <TextBlock Text="لوحة الأوامر" HorizontalAlignment="Right" FontWeight="SemiBold" FontSize="18" Foreground="{DynamicResource ThemeMutedBrush}" Margin="0,0,0,6"/>
                     <TextBox x:Name="PaletteFilterInput" Padding="8,6" FontSize="14"
                              Background="{DynamicResource ThemeBackgroundBrush}"
                              Foreground="{DynamicResource ThemeForegroundBrush}"
@@ -112,7 +112,7 @@
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <TextBlock Grid.Column="0" Text="أمر سريع ❯" Foreground="{DynamicResource ThemeAccentBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <TextBlock Grid.Column="0" Text="أمر سريع  ›_" ToolTip="عند تفعيل الاقتراحات تُحفظ الأوامر السريعة محليًا" Foreground="{DynamicResource ThemeAccentBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                 <StackPanel Grid.Column="1">
                     <TextBox x:Name="QuickCommandInput" Padding="6,4"
                              Background="{DynamicResource ThemeChromeBrush}"

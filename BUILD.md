@@ -2,7 +2,7 @@
 
 ## Prerequisites (Windows 10/11)
 - Windows 10 (Build 19041+) or Windows 11 (21H2, 22H2, 23H2, or 24H2)
-- [.NET 8.0 SDK (LTS)](https://dotnet.microsoft.com/download/dotnet/8.0)
+- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) and .NET 8 Desktop Runtime for tests
 - Inno Setup 6 (`ISCC.exe`) for building `H-Terminal-Setup-x64.exe`
 
 ## Build & Run Tests

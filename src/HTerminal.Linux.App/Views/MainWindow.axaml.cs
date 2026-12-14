@@ -25,7 +25,9 @@ namespace HTerminal.Linux.App.Views;
 public partial class MainWindow : Window, IPluginContext
 {
     private readonly SettingsService _settingsService = new();
-    private readonly HistoryService _historyService = new();
+    private static readonly HistoryService _historyService = new();
+    private SavedSessionSnapshot? _initialWindow;
+    private bool _additional;
     private readonly SessionRestoreService _sessionRestoreService = new();
     private readonly ProfileService _profileService = new();
     private readonly PluginManager _pluginManager = new();
@@ -56,6 +58,19 @@ public partial class MainWindow : Window, IPluginContext
         BuildPaletteCommands();
         SetupDragDropPaste();
 
+        CommandDraft.TextChanged += (_, _) => RefreshHistorySuggestions(CommandDraft.Text ?? "");
+        CommandDraft.KeyDown += async (_, e) =>
+        {
+            if (e.Key != Key.Enter || _activeTab?.FocusedPane.Session is not { } session ||
+                string.IsNullOrWhiteSpace(CommandDraft.Text)) return;
+            e.Handled = true;
+            string command = CommandDraft.Text!;
+            if (command.Any(char.IsControl)) return;
+            OnCommandSubmitted(command);
+            CommandDraft.Text = "";
+            _activeTab.FocusedPane.TerminalView?.Focus();
+            await session.SendTextAsync(command + "\r");
+        };
         Opened += MainWindow_Opened;
         Closing += MainWindow_Closing;
         AddHandler(KeyDownEvent, MainWindow_KeyDown, RoutingStrategies.Tunnel);
@@ -78,7 +93,7 @@ public partial class MainWindow : Window, IPluginContext
         bool restored = false;
         if (_settings.RestoreSessionsOnStartup && _ptyFactoryOverride is null)
         {
-            var snap = _sessionRestoreService.Load();
+            var snap = _additional ? _initialWindow : _sessionRestoreService.Load();
             if (snap is not null && snap.Tabs.Count > 0)
             {
                 foreach (var saved in snap.Tabs)
@@ -112,6 +127,9 @@ public partial class MainWindow : Window, IPluginContext
                 if (snap.ActiveTabIndex >= 0 && snap.ActiveTabIndex < _tabs.Count)
                     SelectTab(_tabs[snap.ActiveTabIndex]);
                 restored = _tabs.Count > 0;
+                if (!_additional)
+                    foreach (var savedWindow in snap.AdditionalWindows ?? [])
+                        new MainWindow { _additional = true, _initialWindow = savedWindow }.Show();
             }
         }
 
@@ -152,7 +170,6 @@ public partial class MainWindow : Window, IPluginContext
             UpdateActivePaneDimensions,
             _ptyFactoryOverride);
 
-        WirePaneControl(leaf);
         string title = string.IsNullOrWhiteSpace(titleOverride) ? effective.Name : titleOverride;
         return OpenTabFromRoot(leaf, title, isPinned: false);
     }
@@ -261,6 +278,7 @@ public partial class MainWindow : Window, IPluginContext
         SearchBar.BorderBrush = Brush.Parse(theme.BorderHex);
         PaletteOverlay.Background = Brush.Parse(theme.SurfaceHex);
         PaletteOverlay.BorderBrush = Brush.Parse(theme.AccentHex);
+        CommandAssistBar.IsVisible = _settings.EnableCommandSuggestions;
         CommandAssistBar.Background = Brush.Parse(theme.ChromeHex);
         CommandAssistBar.BorderBrush = Brush.Parse(theme.BorderHex);
         StatusBar.Background = Brush.Parse(theme.ChromeHex);
@@ -345,11 +363,11 @@ public partial class MainWindow : Window, IPluginContext
             bool isActive = tab == _activeTab;
             var border = new Border
             {
-                CornerRadius = new CornerRadius(6, 6, 0, 0),
+                CornerRadius = new CornerRadius(9),
                 Padding = new Thickness(10, 4),
                 Background = isActive ? Brush.Parse(theme.SurfaceHex) : Brushes.Transparent,
                 BorderBrush = isActive ? Brush.Parse(theme.AccentHex) : Brush.Parse(theme.BorderHex),
-                BorderThickness = new Thickness(1, isActive ? 2 : 1, 1, isActive ? 0 : 1),
+                BorderThickness = new Thickness(0, 0, 0, isActive ? 3 : 0),
                 Cursor = new Cursor(StandardCursorType.Hand)
             };
 
@@ -531,6 +549,13 @@ public partial class MainWindow : Window, IPluginContext
             grid.Children.Add(first);
             grid.Children.Add(splitter);
             grid.Children.Add(second);
+            splitter.DragCompleted += (_, _) =>
+            {
+                double a = first.Bounds.Width, b = second.Bounds.Width;
+                if (node.SplitDirection != PaneSplitDirection.Horizontal)
+                    (a, b) = (first.Bounds.Height, second.Bounds.Height);
+                if (a + b > 0) node.SplitRatio = Math.Clamp(a / (a + b), 0.15, 0.85);
+            };
         }
         else
         {
@@ -552,6 +577,13 @@ public partial class MainWindow : Window, IPluginContext
             grid.Children.Add(first);
             grid.Children.Add(splitter);
             grid.Children.Add(second);
+            splitter.DragCompleted += (_, _) =>
+            {
+                double a = first.Bounds.Width, b = second.Bounds.Width;
+                if (node.SplitDirection != PaneSplitDirection.Horizontal)
+                    (a, b) = (first.Bounds.Height, second.Bounds.Height);
+                if (a + b > 0) node.SplitRatio = Math.Clamp(a / (a + b), 0.15, 0.85);
+            };
         }
 
         return grid;
@@ -576,18 +608,15 @@ public partial class MainWindow : Window, IPluginContext
     private void RefreshHistorySuggestions(string prefix)
     {
         SuggestionsPanel.Children.Clear();
+        CommandAssistBar.IsVisible = _settings.EnableCommandSuggestions;
         if (!_settings.EnableCommandSuggestions)
         {
             CommandAssistBar.IsVisible = false;
             return;
         }
 
-        var suggestions = _historyService.GetSuggestions(prefix, 6);
-        if (suggestions.Count == 0)
-        {
-            CommandAssistBar.IsVisible = false;
-            return;
-        }
+        var suggestions = string.IsNullOrWhiteSpace(prefix) ? Array.Empty<string>() : _historyService.GetSuggestions(prefix, 6);
+        if (suggestions.Count == 0) return;
 
         CommandAssistBar.IsVisible = true;
         foreach (string s in suggestions)
@@ -600,9 +629,9 @@ public partial class MainWindow : Window, IPluginContext
             };
             btn.Click += (_, _) =>
             {
-                if (_activeTab?.FocusedPane.Session is { } sess)
-                    _ = sess.SendTextAsync(s);
-                _activeTab?.FocusedPane.TerminalView?.Focus();
+                CommandDraft.Text = s;
+                CommandDraft.CaretIndex = s.Length;
+                CommandDraft.Focus();
             };
             SuggestionsPanel.Children.Add(btn);
         }
@@ -631,6 +660,11 @@ public partial class MainWindow : Window, IPluginContext
     private void BuildPaletteCommands()
     {
         _paletteCommands.Clear();
+        _paletteCommands.Add(("مسح سجل الأوامر المحلي", () =>
+        {
+            _historyService.Clear();
+            SuggestionsPanel.Children.Clear();
+        }));
         _paletteCommands.Add(("تبويب جديد (Ctrl+Shift+T)", () => OpenNewTab(_profileService.GetDefaultProfile(_settings))));
         _paletteCommands.Add(("نافذة جديدة (Ctrl+Shift+N)", OpenAdditionalWindow));
         _paletteCommands.Add(("تقسيم عمودي (Alt+Shift+D)", () => SplitActivePane(PaneSplitDirection.Horizontal)));
@@ -677,13 +711,14 @@ public partial class MainWindow : Window, IPluginContext
             var files = e.DataTransfer.TryGetFiles();
             if (files is null || files.Length == 0) return;
 
+            if (files.Any(f => !f.Path.IsFile || f.Path.LocalPath.Any(char.IsControl))) return;
             var quoted = files.Select(f =>
             {
                 string p = f.Path.LocalPath;
-                return p.Contains(' ') ? $"'{p.Replace("'", "'\\''")}'" : p;
+                return $"'{p.Replace("'", "'\\''")}'";
             });
             string payload = string.Join(" ", quoted) + " ";
-            _ = _activeTab?.FocusedPane.Session?.SendTextAsync(payload);
+            _ = _activeTab?.FocusedPane.Session?.SendPasteAsync(payload);
         });
     }
 
@@ -843,7 +878,7 @@ public partial class MainWindow : Window, IPluginContext
 
     private void OpenAdditionalWindow()
     {
-        var win = new MainWindow(_ptyFactoryOverride);
+        var win = new MainWindow(_ptyFactoryOverride) { _additional = true };
         win.Show();
     }
 
@@ -951,7 +986,7 @@ public partial class MainWindow : Window, IPluginContext
                     RootPane = t.RootPane.ToSaveNode()
                 }).ToList()
             };
-            _sessionRestoreService.Save(snap);
+            _sessionRestoreService.SaveWindow(snap);
         }
 
         foreach (var tab in _tabs)

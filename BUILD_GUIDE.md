@@ -1,6 +1,6 @@
 # Build & Release Guide — دليل البناء والتجميع
 
-**Requirements:** .NET 8 SDK (`8.0.x`), optional Inno Setup 6 (`ISCC.exe` on Windows), optional `dpkg-deb` / `rpmbuild` / `appimagetool` (on Linux).
+**Requirements:** .NET 10 SDK plus the .NET 8 runtime for tests (Desktop Runtime on Windows), optional Inno Setup 6 (`ISCC.exe` on Windows), optional `dpkg-deb` / `rpmbuild` / `appimagetool` (on Linux).
 
 ---
 
