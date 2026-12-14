@@ -474,7 +474,7 @@ public sealed class TerminalState : IVtActionHandler
                     }
                     else
                     {
-                        if (_hyperlinks.Count >= 1024 && _nextHyperlinkId % 512 == 0)
+                        if (_hyperlinks.Count >= 1024 && (_nextHyperlinkId - 1) % 512 == 0)
                         {
                             var live = new HashSet<int>();
                             foreach (var buffer in new[] { _primaryBuffer, _alternateBuffer })
