@@ -8,7 +8,7 @@ $cert = New-SelfSignedCertificate -Subject 'CN=H-Terminal Preview (Self-Signed)'
 $thumb = $cert.Thumbprint
 try {
     $public = Export-Certificate -Cert $cert -FilePath "$out\H-Terminal.cer"
-    Import-Certificate -FilePath $public.FullName -CertStoreLocation Cert:\CurrentUser\Root | Out-Null
+    Import-Certificate -FilePath $public.FullName -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
     function Protect-PreviewBinary([string]$Path) {
         Set-AuthenticodeSignature -FilePath $Path -Certificate $cert -HashAlgorithm SHA256 | Out-Null
         $check = Get-AuthenticodeSignature -FilePath $Path
@@ -30,6 +30,6 @@ try {
         "$hash  setup.exe" | Set-Content "$out\SHA256SUMS.txt" -Encoding ascii
     } finally { Move-Item $copy $app -Force }
 } finally {
-    Remove-Item "Cert:\CurrentUser\Root\$thumb" -ErrorAction SilentlyContinue
+    Remove-Item "Cert:\LocalMachine\Root\$thumb" -ErrorAction SilentlyContinue
     Remove-Item "Cert:\CurrentUser\My\$thumb" -DeleteKey
 }

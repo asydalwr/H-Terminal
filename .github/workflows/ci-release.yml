@@ -45,6 +45,7 @@ jobs:
         run: .\scripts\publish.ps1
 
       - name: Sign and verify x64 preview with ephemeral self-signed certificate
+        timeout-minutes: 5
         if: github.event_name == 'pull_request'
         shell: pwsh
         run: ./scripts/sign-preview.ps1
