@@ -3,13 +3,19 @@
         x:Class="HTerminal.Linux.App.Views.SettingsWindow"
         Title="إعدادات H-Terminal"
         Icon="/Assets/h-terminal.png"
-        Width="780"
-        Height="600"
+        Width="940" MinWidth="720"
+        Height="700" MinHeight="480"
         WindowStartupLocation="CenterOwner">
-  <Grid Margin="16" RowDefinitions="*,Auto">
+  <Window.Styles>
+    <Style Selector="Button"><Setter Property="CornerRadius" Value="8" /></Style>
+    <Style Selector="TextBox"><Setter Property="CornerRadius" Value="8" /></Style>
+  </Window.Styles>
+  <DockPanel Margin="24">
+    <TextBlock DockPanel.Dock="Top" Text="إعدادات المحطة" FontSize="23" FontWeight="SemiBold" HorizontalAlignment="Right" Margin="0,0,0,16" />
+    <Grid RowDefinitions="*,Auto">
     <TabControl Grid.Row="0">
       <!-- 1. Appearance, Fonts, Themes -->
-      <TabItem Header="المظهر والخطوط والسمات">
+      <TabItem Header="المظهر">
         <ScrollViewer Padding="12">
           <StackPanel Spacing="12">
             <TextBlock Text="السمة اللونية النشطة (Theme):" FontWeight="SemiBold" />
@@ -58,7 +64,7 @@
       </TabItem>
 
       <!-- 2. Arabic & Behavior -->
-      <TabItem Header="العربية والسلوك والأمان">
+      <TabItem Header="العربية والخصوصية">
         <ScrollViewer Padding="12">
           <StackPanel Spacing="10">
             <CheckBox x:Name="EnableArabicShapingCheck" Content="تفعيل التشكيل العربي عبر HarfBuzz OpenType (GPOS/GSUB)" />
@@ -67,7 +73,7 @@
             <CheckBox x:Name="WarnMultiLinePasteCheck" Content="تحذير أمان قبل لصق نصوص متعددة الأسطر" />
             <CheckBox x:Name="WarnLargePasteCheck" Content="تحذير أمان قبل لصق نصوص كبيرة الحجم" />
             <CheckBox x:Name="ClickableUrlsCheck" Content="تمكين فتح الروابط عبر Ctrl+Click" />
-            <CheckBox x:Name="CommandSuggestionsCheck" Content="تمكين شريط اقتراحات الأوامر التاريخية" />
+            <CheckBox x:Name="CommandSuggestionsCheck" Content="تمكين شريط الأوامر السريعة وحفظ اقتراحاته محليًا" />
             <CheckBox x:Name="RestoreSessionCheck" Content="استعادة التبويبات والتقسيمات السابقة تلقائياً عند التشغيل" />
 
             <StackPanel Spacing="4" Margin="0,6,0,0">
@@ -79,7 +85,7 @@
       </TabItem>
 
       <!-- 3. Shell Profiles -->
-      <TabItem Header="مدير ملفات Shell">
+      <TabItem Header="ملفات التشغيل">
         <Grid Margin="10" ColumnDefinitions="230,*" ColumnSpacing="14">
           <Grid Grid.Column="0" RowDefinitions="*,Auto,Auto">
             <ListBox x:Name="ProfilesList" Grid.Row="0" SelectionChanged="ProfilesList_SelectionChanged" />
@@ -110,7 +116,7 @@
       </TabItem>
 
       <!-- 4. Shortcuts, Toolbar & Backup -->
-      <TabItem Header="الاختصارات وشريط الأدوات والنسخ الاحتياطي">
+      <TabItem Header="التخصيص والنسخ">
         <ScrollViewer Padding="12">
           <StackPanel Spacing="14">
             <TextBlock Text="تخصيص أزرار شريط الأدوات الظاهرة (Toolbar Customization):" FontWeight="SemiBold" />
@@ -155,4 +161,5 @@
       <Button Content="إلغاء" Click="CancelButton_Click" Padding="14,7" />
     </StackPanel>
   </Grid>
+  </DockPanel>
 </Window>

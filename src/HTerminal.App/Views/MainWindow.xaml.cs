@@ -25,7 +25,7 @@ namespace HTerminal.App.Views;
 public partial class MainWindow : Window, IPluginContext
 {
     private readonly SettingsService _settingsService = new();
-    private readonly HistoryService _historyService = new();
+    private static readonly HistoryService _historyService = new();
     private SavedSessionSnapshot? _initialWindow;
     private bool _additional;
     private readonly SessionRestoreService _sessionRestoreService = new();
@@ -791,7 +791,8 @@ public partial class MainWindow : Window, IPluginContext
         if (string.IsNullOrWhiteSpace(cmd) || _activeTab?.ActivePane.Session is null) return;
 
         string profId = _activeTab.ActivePane.Profile?.Id ?? "default";
-        _historyService.RecordCommand(cmd, profId);
+        if (cmd.Any(char.IsControl)) return;
+        if (_settings.EnableCommandSuggestions) _historyService.RecordCommand(cmd, profId);
         QuickCommandInput.Clear();
         SuggestionsPanel.Children.Clear();
 

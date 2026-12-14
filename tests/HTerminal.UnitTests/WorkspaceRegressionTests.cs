@@ -1,3 +1,4 @@
+using System.IO;
 using HTerminal.Configuration;
 using HTerminal.Engine;
 using Xunit;

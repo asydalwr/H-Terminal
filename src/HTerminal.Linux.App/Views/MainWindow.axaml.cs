@@ -25,7 +25,7 @@ namespace HTerminal.Linux.App.Views;
 public partial class MainWindow : Window, IPluginContext
 {
     private readonly SettingsService _settingsService = new();
-    private readonly HistoryService _historyService = new();
+    private static readonly HistoryService _historyService = new();
     private SavedSessionSnapshot? _initialWindow;
     private bool _additional;
     private readonly SessionRestoreService _sessionRestoreService = new();
@@ -629,8 +629,8 @@ public partial class MainWindow : Window, IPluginContext
             };
             btn.Click += (_, _) =>
             {
-                if (_activeTab?.FocusedPane.Session is { } sess)
-                    CommandDraft.Text = s;
+                CommandDraft.Text = s;
+                CommandDraft.CaretIndex = s.Length;
                 CommandDraft.Focus();
             };
             SuggestionsPanel.Children.Add(btn);
@@ -660,6 +660,11 @@ public partial class MainWindow : Window, IPluginContext
     private void BuildPaletteCommands()
     {
         _paletteCommands.Clear();
+        _paletteCommands.Add(("مسح سجل الأوامر المحلي", () =>
+        {
+            _historyService.Clear();
+            SuggestionsPanel.Children.Clear();
+        }));
         _paletteCommands.Add(("تبويب جديد (Ctrl+Shift+T)", () => OpenNewTab(_profileService.GetDefaultProfile(_settings))));
         _paletteCommands.Add(("نافذة جديدة (Ctrl+Shift+N)", OpenAdditionalWindow));
         _paletteCommands.Add(("تقسيم عمودي (Alt+Shift+D)", () => SplitActivePane(PaneSplitDirection.Horizontal)));
@@ -706,13 +711,14 @@ public partial class MainWindow : Window, IPluginContext
             var files = e.DataTransfer.TryGetFiles();
             if (files is null || files.Length == 0) return;
 
+            if (files.Any(f => !f.Path.IsFile || f.Path.LocalPath.Any(char.IsControl))) return;
             var quoted = files.Select(f =>
             {
                 string p = f.Path.LocalPath;
-                return p.Contains(' ') ? $"'{p.Replace("'", "'\\''")}'" : p;
+                return $"'{p.Replace("'", "'\\''")}'";
             });
             string payload = string.Join(" ", quoted) + " ";
-            _ = _activeTab?.FocusedPane.Session?.SendTextAsync(payload);
+            _ = _activeTab?.FocusedPane.Session?.SendPasteAsync(payload);
         });
     }
 

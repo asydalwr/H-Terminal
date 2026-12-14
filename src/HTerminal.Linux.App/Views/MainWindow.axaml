@@ -38,7 +38,7 @@
             <Button x:Name="BtnPalette" Content="الأوامر" ToolTip.Tip="لوحة الأوامر (Ctrl+Shift+P)" Click="TogglePalette_Click" Padding="8,4" FontSize="12" />
             <Button x:Name="BtnSplitV" Content="⬓" ToolTip.Tip="تقسيم أفقي (Alt+Shift+E)" Click="SplitVertical_Click" Padding="8,4" FontSize="12" />
             <Button x:Name="BtnSplitH" Content="◫" ToolTip.Tip="تقسيم عمودي (Alt+Shift+D)" Click="SplitHorizontal_Click" Padding="8,4" FontSize="12" />
-            <Button x:Name="BtnNewWindow" Content="نافذة +" ToolTip.Tip="نافذة جديدة (Ctrl+Shift+N)" Click="NewWindow_Click" Padding="8,4" FontSize="12" />
+            <Button x:Name="BtnNewWindow" Content="❐" ToolTip.Tip="نافذة جديدة (Ctrl+Shift+N)" Click="NewWindow_Click" Padding="8,4" FontSize="12" />
             <Button x:Name="BtnSettings" Content="الإعدادات" ToolTip.Tip="الإعدادات (Ctrl+,)" Click="OpenSettings_Click" Padding="8,4" FontSize="12" />
             <Button x:Name="BtnAbout" Content="حول" ToolTip.Tip="حول H-Terminal" Click="OpenAbout_Click" Padding="8,4" FontSize="12" />
           </StackPanel>
@@ -79,7 +79,7 @@
       <Border x:Name="CommandAssistBar" Grid.Row="3" IsVisible="False" BorderThickness="0,1,0,0" Padding="10,3">
         <StackPanel Orientation="Horizontal" Spacing="8">
           <TextBox x:Name="CommandDraft" Width="320" PlaceholderText="أمر سريع • يُحفظ محليًا عند الإرسال" />
-          <StackPanel x:Name="SuggestionsPanel" Orientation="Horizontal" Spacing="6" />
+          <ScrollViewer MaxWidth="300" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"><StackPanel x:Name="SuggestionsPanel" Orientation="Horizontal" Spacing="6" /></ScrollViewer>
         </StackPanel>
       </Border>
 
@@ -89,7 +89,7 @@
           <TextBlock x:Name="StatusMessageText" Grid.Column="0" FontSize="11.5" VerticalAlignment="Center" />
           <TextBlock x:Name="DimensionsStatusText" Grid.Column="1" FontSize="11.5" VerticalAlignment="Center" Margin="14,0" />
           <TextBlock x:Name="PlatformStatusText" Grid.Column="2" FontSize="11.5" VerticalAlignment="Center" Margin="14,0" />
-          <TextBlock x:Name="VersionStatusText" Grid.Column="3" FontSize="11.5" VerticalAlignment="Center" />
+          <TextBlock FontWeight="SemiBold" x:Name="VersionStatusText" Grid.Column="3" FontSize="11.5" VerticalAlignment="Center" />
         </Grid>
       </Border>
     </Grid>

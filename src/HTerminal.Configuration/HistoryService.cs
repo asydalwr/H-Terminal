@@ -21,7 +21,7 @@ public sealed class HistoryService
     public HistoryService(string? directory = null)
     {
         string dir = directory ?? AppPaths.GetDataDirectory();
-        _filePath = Path.Combine(dir, "history.json");
+        _filePath = Path.Combine(dir, "quick-history.json");
         Load();
     }
 
@@ -90,6 +90,10 @@ public sealed class HistoryService
         lock (_lock)
         {
             _entries.Clear();
+            // Legacy releases recorded raw input. Never read or migrate it.
+            try { File.Delete(Path.Combine(Path.GetDirectoryName(_filePath)!, "history.json")); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
             SaveInternal();
         }
     }
@@ -129,7 +133,17 @@ public sealed class HistoryService
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(_filePath)!);
-            File.WriteAllText(_filePath, JsonSerializer.Serialize(_entries));
+            string tmp = _filePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                var options = new FileStreamOptions { Access = FileAccess.Write, Mode = FileMode.CreateNew };
+                if (!OperatingSystem.IsWindows())
+                    options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+                using (var stream = new FileStream(tmp, options))
+                    JsonSerializer.Serialize(stream, _entries);
+                File.Move(tmp, _filePath, true);
+            }
+            finally { File.Delete(tmp); }
         }
         catch { }
     }

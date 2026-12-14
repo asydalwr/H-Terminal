@@ -207,8 +207,14 @@ public sealed class LinuxDistroAndShellTests
         {
             if (!File.Exists(shell) && Environment.GetEnvironmentVariable("CI") != "true") continue;
             using var session = new TerminalSession(new TerminalProfile {
-                CommandLine = shell, Arguments = "-i", WorkingDirectory = "/tmp",
-                EnvironmentVariables = new() { ["TERM"] = "dumb" }
+                CommandLine = shell,
+                Arguments = Path.GetFileName(shell) switch
+                {
+                    "zsh" => "-f -i",
+                    "bash" => "--noprofile --norc -i",
+                    _ => "--no-config -i"
+                }, WorkingDirectory = "/tmp",
+                EnvironmentVariables = new() { ["TERM"] = "xterm-256color" }
             }, 100, 30);
             async Task WaitFor(string marker)
             {
@@ -219,6 +225,7 @@ public sealed class LinuxDistroAndShellTests
                 }
                 Assert.Fail(shell + " did not print " + marker);
             }
+            await Task.Delay(450);
             await session.SendTextAsync("echo HT_READY''_OK\r");
             await WaitFor("HT_READY_OK");
             session.Resize(96, 28);
@@ -227,6 +234,7 @@ public sealed class LinuxDistroAndShellTests
             await session.SendTextAsync("sleep 30\r");
             await Task.Delay(450);
             session.SendSignal(PtySignal.Interrupt);
+            await Task.Delay(300);
             await session.SendTextAsync("echo HT_ALIVE''_OK\r");
             await WaitFor("HT_ALIVE_OK");
             Assert.False(session.HasExited);
