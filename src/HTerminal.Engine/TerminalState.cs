@@ -30,9 +30,22 @@ public sealed class TerminalState : IVtActionHandler
     private bool _useG1;
     private string _lastPrintedGrapheme = " ";
 
+    private const int MaxHyperlinks = 2048;
+    private const int MaxCellContentChars = 32;
+
     private readonly Dictionary<int, string> _hyperlinks = new();
+    private readonly Dictionary<string, int> _hyperlinkIdsByUrl = new(StringComparer.Ordinal);
+    private readonly Queue<int> _hyperlinkOrder = new();
     private int _nextHyperlinkId = 1;
     private int _activeHyperlinkId;
+
+    private bool _altSavedValid;
+    private int _altSavedRow;
+    private int _altSavedCol;
+    private TerminalColor _altSavedFg = TerminalColor.Default;
+    private TerminalColor _altSavedBg = TerminalColor.Default;
+    private CellAttributes _altSavedAttrs = CellAttributes.None;
+    private bool _altSavedWrapPending;
 
     public TerminalBuffer ActiveBuffer => _useAlternateBuffer ? _alternateBuffer : _primaryBuffer;
     public bool IsAlternateScreen => _useAlternateBuffer;
@@ -108,9 +121,14 @@ public sealed class TerminalState : IVtActionHandler
                 targetCol--;
 
             ref var cell = ref line.Cells[targetCol];
-            cell.Content = (cell.Content ?? string.Empty) + text;
-            line.Revision++;
-            BufferMutated?.Invoke(this, EventArgs.Empty);
+            string existing = cell.Content ?? string.Empty;
+            // Cap combining marks per cell to prevent memory/shaping DoS bombs.
+            if (existing.Length + text.Length <= MaxCellContentChars)
+            {
+                cell.Content = existing + text;
+                line.Revision++;
+                BufferMutated?.Invoke(this, EventArgs.Empty);
+            }
             return;
         }
 
@@ -228,7 +246,11 @@ public sealed class TerminalState : IVtActionHandler
                 _g1LineDrawing = finalChar == '0';
                 return;
             }
+            // Ignore other ESC sequences with intermediates (e.g., ESC # 8 DECALN).
+            return;
         }
+        if (intermediates.Length > 1)
+            return;
 
         switch (finalChar)
         {
@@ -269,6 +291,8 @@ public sealed class TerminalState : IVtActionHandler
 
     public void CsiDispatch(ReadOnlySpan<int> parameters, ReadOnlySpan<byte> intermediates, byte privateMarker, char finalChar)
     {
+        if (parameters.Length > 64)
+            return;
         Span<byte> defaultSeps = stackalloc byte[parameters.Length];
         defaultSeps.Fill((byte)';');
         CsiDispatch(parameters, defaultSeps, intermediates, privateMarker, finalChar);
@@ -283,17 +307,24 @@ public sealed class TerminalState : IVtActionHandler
     {
         if (privateMarker == (byte)'?')
         {
-            HandleDecPrivateMode(parameters, finalChar);
-            BufferMutated?.Invoke(this, EventArgs.Empty);
+            if (intermediates.Length == 0)
+            {
+                HandleDecPrivateMode(parameters, finalChar);
+                BufferMutated?.Invoke(this, EventArgs.Empty);
+            }
             return;
         }
 
-        if (privateMarker == (byte)'>' && finalChar == 'c')
+        if (privateMarker == (byte)'>')
         {
-            // DA2 Secondary Device Attributes
-            ResponseGenerated?.Invoke(this, Encoding.ASCII.GetBytes("\x1b[>0;10;1c"));
+            if (intermediates.Length == 0 && finalChar == 'c')
+                ResponseGenerated?.Invoke(this, Encoding.ASCII.GetBytes("\x1b[>0;10;1c"));
             return;
         }
+
+        // Ignore unhandled CSI private markers ('<', '=', etc.) so they never fall through.
+        if (privateMarker != 0)
+            return;
 
         if (intermediates.Length == 1 && intermediates[0] == (byte)' ' && finalChar == 'q')
         {
@@ -309,8 +340,13 @@ public sealed class TerminalState : IVtActionHandler
             return;
         }
 
+        // Ignore unknown intermediate-bearing CSI sequences (e.g. CSI 1 $ r).
+        if (intermediates.Length != 0)
+            return;
+
         int p0 = parameters.Length > 0 ? parameters[0] : 0;
         int p1 = parameters.Length > 1 ? parameters[1] : 0;
+        bool mutated = true;
 
         switch (finalChar)
         {
@@ -319,11 +355,11 @@ public sealed class TerminalState : IVtActionHandler
                 break;
             case 'A': // CUU Cursor Up
                 _wrapPending = false;
-                CursorRow = Math.Max(ActiveBuffer.ScrollTop, CursorRow - Math.Max(1, p0));
+                CursorRow = Math.Max(CursorRow >= ActiveBuffer.ScrollTop ? ActiveBuffer.ScrollTop : 0, CursorRow - Math.Max(1, p0));
                 break;
             case 'B': // CUD Cursor Down
                 _wrapPending = false;
-                CursorRow = Math.Min(ActiveBuffer.ScrollBottom, CursorRow + Math.Max(1, p0));
+                CursorRow = Math.Min(CursorRow <= ActiveBuffer.ScrollBottom ? ActiveBuffer.ScrollBottom : ActiveBuffer.Rows - 1, CursorRow + Math.Max(1, p0));
                 break;
             case 'C': // CUF Cursor Forward
                 _wrapPending = false;
@@ -336,12 +372,12 @@ public sealed class TerminalState : IVtActionHandler
             case 'E': // CNL Cursor Next Line
                 _wrapPending = false;
                 CursorCol = 0;
-                CursorRow = Math.Min(ActiveBuffer.ScrollBottom, CursorRow + Math.Max(1, p0));
+                CursorRow = Math.Min(CursorRow <= ActiveBuffer.ScrollBottom ? ActiveBuffer.ScrollBottom : ActiveBuffer.Rows - 1, CursorRow + Math.Max(1, p0));
                 break;
             case 'F': // CPL Cursor Previous Line
                 _wrapPending = false;
                 CursorCol = 0;
-                CursorRow = Math.Max(ActiveBuffer.ScrollTop, CursorRow - Math.Max(1, p0));
+                CursorRow = Math.Max(CursorRow >= ActiveBuffer.ScrollTop ? ActiveBuffer.ScrollTop : 0, CursorRow - Math.Max(1, p0));
                 break;
             case 'G': // CHA Cursor Horizontal Absolute
             case '`': // HPA
@@ -396,13 +432,17 @@ public sealed class TerminalState : IVtActionHandler
                 break;
             case 'b': // REP Repeat preceding graphic character
                 int repCount = Math.Clamp(p0, 1, ActiveBuffer.Columns * 2);
+                byte repWidth = IsWideGrapheme(_lastPrintedGrapheme) ? (byte)2 : (byte)1;
                 for (int k = 0; k < repCount; k++)
-                    Print(_lastPrintedGrapheme);
+                    PrintSingleCell(_lastPrintedGrapheme, repWidth);
                 break;
             case 'c': // DA1 Primary Device Attributes
-                ResponseGenerated?.Invoke(this, Encoding.ASCII.GetBytes("\x1b[?62;c"));
+                mutated = false;
+                if (p0 == 0)
+                    ResponseGenerated?.Invoke(this, Encoding.ASCII.GetBytes("\x1b[?62;c"));
                 break;
             case 'n': // DSR Device Status Report
+                mutated = false;
                 if (p0 == 5)
                     ResponseGenerated?.Invoke(this, Encoding.ASCII.GetBytes("\x1b[0n"));
                 else if (p0 == 6)
@@ -421,14 +461,19 @@ public sealed class TerminalState : IVtActionHandler
                 HandleSgr(parameters, separators);
                 break;
             case 's':
+                mutated = false;
                 SaveCursorState();
                 break;
             case 'u':
                 RestoreCursorState();
                 break;
+            default:
+                mutated = false;
+                break;
         }
 
-        BufferMutated?.Invoke(this, EventArgs.Empty);
+        if (mutated)
+            BufferMutated?.Invoke(this, EventArgs.Empty);
     }
 
     public void OscDispatch(string payload)
@@ -444,42 +489,54 @@ public sealed class TerminalState : IVtActionHandler
         {
             case "0":
             case "2":
-                WindowTitle = value;
-                TitleChanged?.Invoke(this, value);
+                string cleanTitle = SanitizeOscText(value);
+                if (!string.IsNullOrWhiteSpace(cleanTitle))
+                {
+                    WindowTitle = cleanTitle;
+                    TitleChanged?.Invoke(this, cleanTitle);
+                }
                 break;
             case "7": // OSC 7 ; file://host/path
-                if (Uri.TryCreate(value, UriKind.Absolute, out var fileUri) && fileUri.IsFile)
+                if (Uri.TryCreate(value, UriKind.Absolute, out var fileUri) &&
+                    fileUri.IsFile &&
+                    (string.IsNullOrEmpty(fileUri.Host) ||
+                     string.Equals(fileUri.Host, "localhost", StringComparison.OrdinalIgnoreCase) ||
+                     string.Equals(fileUri.Host, Environment.MachineName, StringComparison.OrdinalIgnoreCase)))
                 {
-                    string localPath = fileUri.LocalPath;
-                    if (!string.IsNullOrWhiteSpace(localPath))
+                    string localPath = SanitizeOscText(fileUri.LocalPath);
+                    if (!string.IsNullOrWhiteSpace(localPath) && !localPath.StartsWith(@"\\", StringComparison.Ordinal))
                     {
                         CurrentWorkingDirectory = localPath;
                         WorkingDirectoryChanged?.Invoke(this, localPath);
                     }
                 }
                 break;
-            case "8": // OSC 8 ; params ; URI ST (Hyperlinks)
+            case "8": // OSC 8 ; params ; URI ST (Hyperlinks — deduplicated, bounded, http/https only)
                 int secondSep = value.IndexOf(';');
                 if (secondSep >= 0)
                 {
-                    string uri = value[(secondSep + 1)..];
-                    if (string.IsNullOrEmpty(uri))
+                    string uriStr = value[(secondSep + 1)..].Trim();
+                    if (string.IsNullOrEmpty(uriStr))
                     {
                         _activeHyperlinkId = 0;
                     }
+                    else if (IsSafeHyperlinkUri(uriStr))
+                    {
+                        _activeHyperlinkId = InternHyperlink(uriStr);
+                    }
                     else
                     {
-                        int id = _nextHyperlinkId++;
-                        _hyperlinks[id] = uri;
-                        _activeHyperlinkId = id;
+                        _activeHyperlinkId = 0;
                     }
                 }
                 break;
             case "9": // ConPTY / Windows Terminal OSC 9;9;<cwd>
                 if (value.StartsWith("9;", StringComparison.Ordinal))
                 {
-                    string cwd = value[2..].Trim();
-                    if (!string.IsNullOrWhiteSpace(cwd))
+                    string cwd = SanitizeOscText(value[2..].Trim());
+                    if (!string.IsNullOrWhiteSpace(cwd) &&
+                        !cwd.StartsWith(@"\\", StringComparison.Ordinal) &&
+                        !cwd.StartsWith("//", StringComparison.Ordinal))
                     {
                         CurrentWorkingDirectory = cwd;
                         WorkingDirectoryChanged?.Invoke(this, cwd);
@@ -487,6 +544,61 @@ public sealed class TerminalState : IVtActionHandler
                 }
                 break;
         }
+    }
+
+    private int InternHyperlink(string uri)
+    {
+        if (_hyperlinkIdsByUrl.TryGetValue(uri, out int existingId))
+            return existingId;
+
+        if (_hyperlinks.Count >= MaxHyperlinks && _hyperlinkOrder.Count > 0)
+        {
+            int evictedId = _hyperlinkOrder.Dequeue();
+            if (_hyperlinks.Remove(evictedId, out var evictedUrl))
+                _hyperlinkIdsByUrl.Remove(evictedUrl);
+        }
+
+        if (_nextHyperlinkId == int.MaxValue)
+        {
+            _hyperlinks.Clear();
+            _hyperlinkIdsByUrl.Clear();
+            _hyperlinkOrder.Clear();
+            _nextHyperlinkId = 1;
+        }
+
+        int id = _nextHyperlinkId++;
+        _hyperlinks[id] = uri;
+        _hyperlinkIdsByUrl[uri] = id;
+        _hyperlinkOrder.Enqueue(id);
+        return id;
+    }
+
+    private static bool IsSafeHyperlinkUri(string uriStr)
+    {
+        if (uriStr.Length > 2048) return false;
+        foreach (char c in uriStr)
+        {
+            if (char.IsControl(c) || char.IsWhiteSpace(c)) return false;
+        }
+        return Uri.TryCreate(uriStr, UriKind.Absolute, out var uri)
+            && uri.Scheme is "http" or "https"
+            && string.IsNullOrEmpty(uri.UserInfo);
+    }
+
+    private static string SanitizeOscText(string raw)
+    {
+        if (string.IsNullOrEmpty(raw)) return string.Empty;
+        var sb = new StringBuilder(Math.Min(raw.Length, 256));
+        int limit = Math.Min(raw.Length, 256);
+        for (int i = 0; i < limit; i++)
+        {
+            char c = raw[i];
+            // Strip C0/DEL and Unicode BiDi override/isolate controls from window titles/CWD.
+            if (char.IsControl(c) || c is >= '\u202A' and <= '\u202E' || c is >= '\u2066' and <= '\u2069')
+                continue;
+            sb.Append(c);
+        }
+        return sb.ToString();
     }
 
     private void HandleDecPrivateMode(ReadOnlySpan<int> parameters, char finalChar)
@@ -508,14 +620,26 @@ public sealed class TerminalState : IVtActionHandler
                     CursorVisible = enable;
                     break;
                 case 47:
-                case 1047:
                     _useAlternateBuffer = enable;
-                    if (enable) _alternateBuffer.ClearScreen();
+                    CursorRow = Math.Clamp(CursorRow, 0, ActiveBuffer.Rows - 1);
+                    CursorCol = Math.Clamp(CursorCol, 0, ActiveBuffer.Columns - 1);
+                    _wrapPending = false;
+                    break;
+                case 1047:
+                    if (!enable && _useAlternateBuffer)
+                        _alternateBuffer.ClearScreen();
+                    _useAlternateBuffer = enable;
+                    CursorRow = Math.Clamp(CursorRow, 0, ActiveBuffer.Rows - 1);
+                    CursorCol = Math.Clamp(CursorCol, 0, ActiveBuffer.Columns - 1);
+                    _wrapPending = false;
                     break;
                 case 1000:
                 case 1002:
                 case 1003:
-                    MouseTrackingMode = enable ? parameters[i] : 0;
+                    if (enable)
+                        MouseTrackingMode = parameters[i];
+                    else if (MouseTrackingMode == parameters[i])
+                        MouseTrackingMode = 0;
                     break;
                 case 1004:
                     FocusReportingMode = enable;
@@ -523,10 +647,10 @@ public sealed class TerminalState : IVtActionHandler
                 case 1006:
                     SgrMouseMode = enable;
                     break;
-                case 1049: // Alternate Screen Buffer + Save/Restore Cursor
+                case 1049: // Alternate Screen Buffer + dedicated Save/Restore Cursor slot
                     if (enable)
                     {
-                        SaveCursorState();
+                        SaveAltCursorState();
                         _useAlternateBuffer = true;
                         _alternateBuffer.ClearScreen();
                         CursorRow = 0;
@@ -536,7 +660,7 @@ public sealed class TerminalState : IVtActionHandler
                     else
                     {
                         _useAlternateBuffer = false;
-                        RestoreCursorState();
+                        RestoreAltCursorState();
                     }
                     break;
                 case 2004: // Bracketed Paste Mode
@@ -558,18 +682,20 @@ public sealed class TerminalState : IVtActionHandler
             case 0: // Cursor to end of screen
                 ActiveBuffer.GetScreenLine(CursorRow).ClearRange(CursorCol, ActiveBuffer.Columns, bg);
                 for (int r = CursorRow + 1; r < ActiveBuffer.Rows; r++)
-                    ActiveBuffer.GetScreenLine(r).Clear();
+                    ActiveBuffer.GetScreenLine(r).ClearRange(0, ActiveBuffer.Columns, bg);
                 break;
             case 1: // Start of screen to cursor
                 for (int r = 0; r < CursorRow; r++)
-                    ActiveBuffer.GetScreenLine(r).Clear();
+                    ActiveBuffer.GetScreenLine(r).ClearRange(0, ActiveBuffer.Columns, bg);
                 ActiveBuffer.GetScreenLine(CursorRow).ClearRange(0, CursorCol + 1, bg);
                 break;
             case 2: // Entire screen
-                ActiveBuffer.ClearScreen();
+                for (int r = 0; r < ActiveBuffer.Rows; r++)
+                    ActiveBuffer.GetScreenLine(r).ClearRange(0, ActiveBuffer.Columns, bg);
                 break;
             case 3: // Entire screen + scrollback
-                ActiveBuffer.ClearScreen();
+                for (int r = 0; r < ActiveBuffer.Rows; r++)
+                    ActiveBuffer.GetScreenLine(r).ClearRange(0, ActiveBuffer.Columns, bg);
                 ActiveBuffer.ClearScrollback();
                 break;
         }
@@ -584,7 +710,7 @@ public sealed class TerminalState : IVtActionHandler
         {
             case 0: line.ClearRange(CursorCol, ActiveBuffer.Columns, bg); break;
             case 1: line.ClearRange(0, CursorCol + 1, bg); break;
-            case 2: line.Clear(); break;
+            case 2: line.ClearRange(0, ActiveBuffer.Columns, bg); break;
         }
     }
 
@@ -596,8 +722,14 @@ public sealed class TerminalState : IVtActionHandler
             return;
         }
 
-        for (int i = 0; i < parameters.Length; i++)
+        int i = 0;
+        while (i < parameters.Length)
         {
+            // Determine end of this ';'-delimited parameter group (including ':' sub-parameters).
+            int groupEnd = i + 1;
+            while (groupEnd < parameters.Length && groupEnd < separators.Length && separators[groupEnd] == (byte)':')
+                groupEnd++;
+
             int code = parameters[i];
             switch (code)
             {
@@ -606,9 +738,9 @@ public sealed class TerminalState : IVtActionHandler
                 case 2: CurrentAttributes |= CellAttributes.Dim; break;
                 case 3: CurrentAttributes |= CellAttributes.Italic; break;
                 case 4:
-                    if (i + 1 < separators.Length && separators[i + 1] == (byte)':')
+                    if (groupEnd > i + 1)
                     {
-                        int sub = parameters[++i];
+                        int sub = parameters[i + 1];
                         if (sub == 0) CurrentAttributes &= ~(CellAttributes.Underline | CellAttributes.DoubleUnderline);
                         else if (sub == 2) CurrentAttributes |= CellAttributes.DoubleUnderline;
                         else CurrentAttributes |= CellAttributes.Underline;
@@ -635,8 +767,8 @@ public sealed class TerminalState : IVtActionHandler
                     CurrentForeground = TerminalColor.FromIndexed16((byte)(code - 30));
                     break;
                 case 38:
-                    i = ParseExtendedColor(parameters, separators, i, isForeground: true);
-                    break;
+                    i = ParseExtendedColor(parameters, separators, i, groupEnd, isForeground: true);
+                    continue;
                 case 39:
                     CurrentForeground = TerminalColor.Default;
                     break;
@@ -645,8 +777,8 @@ public sealed class TerminalState : IVtActionHandler
                     CurrentBackground = TerminalColor.FromIndexed16((byte)(code - 40));
                     break;
                 case 48:
-                    i = ParseExtendedColor(parameters, separators, i, isForeground: false);
-                    break;
+                    i = ParseExtendedColor(parameters, separators, i, groupEnd, isForeground: false);
+                    continue;
                 case 49:
                     CurrentBackground = TerminalColor.Default;
                     break;
@@ -658,56 +790,61 @@ public sealed class TerminalState : IVtActionHandler
                     CurrentBackground = TerminalColor.FromIndexed16((byte)(code - 100 + 8));
                     break;
             }
+
+            i = groupEnd;
         }
     }
 
-    private int ParseExtendedColor(ReadOnlySpan<int> parameters, ReadOnlySpan<byte> separators, int index, bool isForeground)
+    private int ParseExtendedColor(ReadOnlySpan<int> parameters, ReadOnlySpan<byte> separators, int index, int groupEnd, bool isForeground)
     {
-        if (index + 1 >= parameters.Length) return index;
-
-        int mode = parameters[index + 1];
-        if (mode == 5 && index + 2 < parameters.Length)
+        // Colon-separated ISO 8613-6 form: 38:5:idx or 38:2:CS:R:G:B (always consume entire group).
+        if (groupEnd > index + 1)
         {
-            byte idx256 = (byte)Math.Clamp(parameters[index + 2], 0, 255);
-            var col = TerminalColor.FromIndexed256(idx256);
+            int mode = parameters[index + 1];
+            if (mode == 5 && groupEnd >= index + 3)
+            {
+                var col = TerminalColor.FromIndexed256((byte)Math.Clamp(parameters[index + 2], 0, 255));
+                if (isForeground) CurrentForeground = col; else CurrentBackground = col;
+            }
+            else if (mode == 2 && groupEnd >= index + 6)
+            {
+                var col = TerminalColor.FromRgb(
+                    (byte)Math.Clamp(parameters[index + 3], 0, 255),
+                    (byte)Math.Clamp(parameters[index + 4], 0, 255),
+                    (byte)Math.Clamp(parameters[index + 5], 0, 255));
+                if (isForeground) CurrentForeground = col; else CurrentBackground = col;
+            }
+            else if (mode == 2 && groupEnd == index + 5)
+            {
+                var col = TerminalColor.FromRgb(
+                    (byte)Math.Clamp(parameters[index + 2], 0, 255),
+                    (byte)Math.Clamp(parameters[index + 3], 0, 255),
+                    (byte)Math.Clamp(parameters[index + 4], 0, 255));
+                if (isForeground) CurrentForeground = col; else CurrentBackground = col;
+            }
+            return groupEnd;
+        }
+
+        // Legacy semicolon-separated form: 38;5;idx or 38;2;R;G;B
+        if (index + 1 >= parameters.Length) return groupEnd;
+        int legacyMode = parameters[index + 1];
+        if (legacyMode == 5 && index + 2 < parameters.Length)
+        {
+            var col = TerminalColor.FromIndexed256((byte)Math.Clamp(parameters[index + 2], 0, 255));
             if (isForeground) CurrentForeground = col; else CurrentBackground = col;
-            return index + 2;
+            return index + 3;
         }
-
-        if (mode == 2)
+        if (legacyMode == 2 && index + 4 < parameters.Length)
         {
-            // Support both 38;2;R;G;B and ISO 8613-6 38:2:CS:R:G:B (6 params)
-            bool isColonSub = index + 2 < separators.Length && separators[index + 2] == (byte)':';
-            int remainingColons = 0;
-            if (isColonSub)
-            {
-                for (int k = index + 2; k < separators.Length && separators[k] == (byte)':'; k++)
-                    remainingColons++;
-            }
-
-            if (remainingColons >= 4 && index + 5 < parameters.Length)
-            {
-                // 38:2:colorspace:R:G:B
-                byte r = (byte)Math.Clamp(parameters[index + 3], 0, 255);
-                byte g = (byte)Math.Clamp(parameters[index + 4], 0, 255);
-                byte b = (byte)Math.Clamp(parameters[index + 5], 0, 255);
-                var col = TerminalColor.FromRgb(r, g, b);
-                if (isForeground) CurrentForeground = col; else CurrentBackground = col;
-                return index + 5;
-            }
-
-            if (index + 4 < parameters.Length)
-            {
-                byte r = (byte)Math.Clamp(parameters[index + 2], 0, 255);
-                byte g = (byte)Math.Clamp(parameters[index + 3], 0, 255);
-                byte b = (byte)Math.Clamp(parameters[index + 4], 0, 255);
-                var col = TerminalColor.FromRgb(r, g, b);
-                if (isForeground) CurrentForeground = col; else CurrentBackground = col;
-                return index + 4;
-            }
+            var col = TerminalColor.FromRgb(
+                (byte)Math.Clamp(parameters[index + 2], 0, 255),
+                (byte)Math.Clamp(parameters[index + 3], 0, 255),
+                (byte)Math.Clamp(parameters[index + 4], 0, 255));
+            if (isForeground) CurrentForeground = col; else CurrentBackground = col;
+            return index + 5;
         }
 
-        return index;
+        return groupEnd;
     }
 
     private void LineFeed()
@@ -738,6 +875,29 @@ public sealed class TerminalState : IVtActionHandler
         _wrapPending = _savedWrapPending && CursorCol == ActiveBuffer.Columns - 1;
     }
 
+    private void SaveAltCursorState()
+    {
+        _altSavedValid = true;
+        _altSavedRow = CursorRow;
+        _altSavedCol = CursorCol;
+        _altSavedFg = CurrentForeground;
+        _altSavedBg = CurrentBackground;
+        _altSavedAttrs = CurrentAttributes;
+        _altSavedWrapPending = _wrapPending;
+    }
+
+    private void RestoreAltCursorState()
+    {
+        if (!_altSavedValid) return;
+        CursorRow = Math.Clamp(_altSavedRow, 0, ActiveBuffer.Rows - 1);
+        CursorCol = Math.Clamp(_altSavedCol, 0, ActiveBuffer.Columns - 1);
+        CurrentForeground = _altSavedFg;
+        CurrentBackground = _altSavedBg;
+        CurrentAttributes = _altSavedAttrs;
+        _wrapPending = _altSavedWrapPending && CursorCol == ActiveBuffer.Columns - 1;
+        _altSavedValid = false;
+    }
+
     private void ResetAttributes()
     {
         CurrentForeground = TerminalColor.Default;
@@ -749,9 +909,21 @@ public sealed class TerminalState : IVtActionHandler
     {
         _useAlternateBuffer = false;
         _primaryBuffer.ClearScreen();
+        _primaryBuffer.ScrollTop = 0;
+        _primaryBuffer.ScrollBottom = _primaryBuffer.Rows - 1;
+        _alternateBuffer.ClearScreen();
+        _alternateBuffer.ScrollTop = 0;
+        _alternateBuffer.ScrollBottom = _alternateBuffer.Rows - 1;
         CursorRow = 0;
         CursorCol = 0;
         _wrapPending = false;
+        _savedRow = 0;
+        _savedCol = 0;
+        _savedFg = TerminalColor.Default;
+        _savedBg = TerminalColor.Default;
+        _savedAttrs = CellAttributes.None;
+        _savedWrapPending = false;
+        _altSavedValid = false;
         CursorVisible = true;
         PreferredCursorShape = CursorShape.Bar;
         ApplicationCursorKeys = false;
@@ -765,7 +937,14 @@ public sealed class TerminalState : IVtActionHandler
         _g0LineDrawing = false;
         _g1LineDrawing = false;
         _useG1 = false;
+        _lastPrintedGrapheme = " ";
         _activeHyperlinkId = 0;
+        _hyperlinks.Clear();
+        _hyperlinkIdsByUrl.Clear();
+        _hyperlinkOrder.Clear();
+        _nextHyperlinkId = 1;
+        WindowTitle = "H-Terminal";
+        CurrentWorkingDirectory = null;
         ResetAttributes();
     }
 

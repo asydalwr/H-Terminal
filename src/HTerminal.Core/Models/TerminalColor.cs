@@ -35,7 +35,15 @@ public readonly record struct TerminalColor(ColorKind Kind, byte R, byte G, byte
         if (span.StartsWith("#"))
             span = span[1..];
 
-        if (span.Length == 6 &&
+        if (span.Length == 3 &&
+            byte.TryParse($"{span[0]}{span[0]}", NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var sr) &&
+            byte.TryParse($"{span[1]}{span[1]}", NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var sg) &&
+            byte.TryParse($"{span[2]}{span[2]}", NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var sb))
+        {
+            return FromRgb(sr, sg, sb);
+        }
+
+        if ((span.Length == 6 || span.Length == 8) &&
             byte.TryParse(span[0..2], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var r) &&
             byte.TryParse(span[2..4], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var g) &&
             byte.TryParse(span[4..6], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var b))
@@ -51,17 +59,24 @@ public readonly record struct TerminalColor(ColorKind Kind, byte R, byte G, byte
         return Kind switch
         {
             ColorKind.Default => isForeground ? palette.Foreground : palette.Background,
-            ColorKind.Indexed16 => palette.Ansi16[Index & 0x0F],
+            ColorKind.Indexed16 => ResolveAnsi16(Index & 0x0F, palette),
             ColorKind.Indexed256 => Resolve256(Index, palette),
             ColorKind.Rgb => (R, G, B),
             _ => isForeground ? palette.Foreground : palette.Background
         };
     }
 
+    private static (byte R, byte G, byte B) ResolveAnsi16(int index, ColorPalette palette)
+    {
+        if (palette.Ansi16 is { Length: > 0 } ansi && (uint)index < (uint)ansi.Length)
+            return ansi[index];
+        return palette.Foreground;
+    }
+
     private static (byte R, byte G, byte B) Resolve256(byte index, ColorPalette palette)
     {
         if (index < 16)
-            return palette.Ansi16[index];
+            return ResolveAnsi16(index, palette);
 
         if (index >= 232)
         {

@@ -46,7 +46,7 @@ gzip -cn "$REPO_ROOT/packaging/linux/man/h-terminal.1" > "$STAGE/usr/share/man/m
 cp "$REPO_ROOT/LICENSE" "$STAGE/usr/share/doc/h-terminal/copyright"
 cp "$REPO_ROOT/THIRD_PARTY_NOTICES.md" "$STAGE/usr/share/doc/h-terminal/"
 
-INSTALLED_KB=$(du -sk "$STAGE/opt/h-terminal" | awk '{print $1}')
+INSTALLED_KB=$(du -sk --exclude="$STAGE/DEBIAN" "$STAGE" | awk '{print $1}')
 
 cat > "$STAGE/DEBIAN/control" <<EOF
 Package: h-terminal
@@ -55,9 +55,9 @@ Section: x11
 Priority: optional
 Architecture: ${DEB_ARCH}
 Maintainer: Hayder Fuad <hayderfuad@hterminal.local>
-Homepage: https://github.com/hayderfuad/H-Terminal
+Homepage: https://github.com/asydalwr/H-Terminal
 Installed-Size: ${INSTALLED_KB}
-Depends: libc6 (>= 2.31), libstdc++6, libfontconfig1, libfreetype6, libx11-6, libice6, libsm6, zlib1g, libicu76 | libicu74 | libicu72 | libicu70 | libicu67
+Depends: libc6 (>= 2.31), libstdc++6, libfontconfig1, libfreetype6, libx11-6, libice6, libsm6, zlib1g, libicu76 | libicu75 | libicu74 | libicu72 | libicu71 | libicu70 | libicu67
 Recommends: fonts-noto-core, fonts-dejavu-core, xdg-utils
 Description: A Modern Cross-Platform Terminal Emulator with Native Arabic RTL Support
  H-Terminal is a GPU-accelerated terminal emulator engineered by Hayder Fuad
@@ -73,6 +73,15 @@ command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -q -t 
 exit 0
 EOF
 chmod 0755 "$STAGE/DEBIAN/postinst"
+
+cat > "$STAGE/DEBIAN/postrm" <<'EOF'
+#!/bin/sh
+set -e
+command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database -q /usr/share/applications || true
+command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor || true
+exit 0
+EOF
+chmod 0755 "$STAGE/DEBIAN/postrm"
 
 dpkg-deb --root-owner-group --build "$STAGE" "$OUT_DIR/${PKG_NAME}.deb"
 echo "Built Debian package: $OUT_DIR/${PKG_NAME}.deb"

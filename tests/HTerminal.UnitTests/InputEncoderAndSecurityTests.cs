@@ -61,8 +61,8 @@ public sealed class InputEncoderAndSecurityTests
                 tempFile);
 
             string html = File.ReadAllText(tempFile);
-            Assert.Contains("#12141A", html);
-            Assert.Contains("#E8ECF2", html);
+            Assert.Contains("#060A13", html);
+            Assert.Contains("#F8FAFC", html);
             Assert.DoesNotContain("<script>alert(1)</script>", html);
         }
         finally

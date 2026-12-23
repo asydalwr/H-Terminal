@@ -22,7 +22,7 @@ public static class AppMetadata
         if (!string.IsNullOrWhiteSpace(info))
         {
             int plusIdx = info.IndexOf('+');
-            return plusIdx > 0 ? info[..plusIdx] : info;
+            return plusIdx >= 0 ? info[..plusIdx] : info;
         }
         return asm.GetName().Version?.ToString(3) ?? "2.0.0";
     }
@@ -30,18 +30,20 @@ public static class AppMetadata
 
 public static partial class AppPaths
 {
-    [GeneratedRegex(@"%([A-Za-z_][A-Za-z0-9_]*)%")]
-    private static partial Regex WindowsEnvRegex();
-
-    [GeneratedRegex(@"\$([A-Za-z_][A-Za-z0-9_]*)")]
-    private static partial Regex UnixEnvRegex();
+    [GeneratedRegex(@"%([A-Za-z_][A-Za-z0-9_]*)%|\$([A-Za-z_][A-Za-z0-9_]*)")]
+    private static partial Regex SinglePassEnvRegex();
 
     public static string GetDefaultHomeDirectory()
     {
         string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        if (!string.IsNullOrWhiteSpace(home) && Directory.Exists(home))
+        if (!string.IsNullOrWhiteSpace(home) && Path.IsPathFullyQualified(home) && Directory.Exists(home))
             return home;
-        return Environment.CurrentDirectory;
+
+        string? envHome = Environment.GetEnvironmentVariable(OperatingSystem.IsWindows() ? "USERPROFILE" : "HOME");
+        if (!string.IsNullOrWhiteSpace(envHome) && Path.IsPathFullyQualified(envHome) && Directory.Exists(envHome))
+            return envHome;
+
+        return Path.GetTempPath();
     }
 
     public static string GetConfigDirectory()
@@ -54,8 +56,8 @@ public static partial class AppPaths
         }
 
         string? xdgConfig = Environment.GetEnvironmentVariable("XDG_CONFIG_HOME");
-        string baseDir = !string.IsNullOrWhiteSpace(xdgConfig)
-            ? xdgConfig
+        string baseDir = IsRootedDirectoryPath(xdgConfig)
+            ? xdgConfig!
             : Path.Combine(GetDefaultHomeDirectory(), ".config");
         return Path.Combine(baseDir, "hterminal");
     }
@@ -70,14 +72,29 @@ public static partial class AppPaths
         }
 
         string? xdgData = Environment.GetEnvironmentVariable("XDG_DATA_HOME");
-        string baseDir = !string.IsNullOrWhiteSpace(xdgData)
-            ? xdgData
+        string baseDir = IsRootedDirectoryPath(xdgData)
+            ? xdgData!
             : Path.Combine(GetDefaultHomeDirectory(), ".local", "share");
         return Path.Combine(baseDir, "hterminal");
     }
 
+    public static string GetStateDirectory()
+    {
+        if (OperatingSystem.IsWindows())
+            return GetDataDirectory();
+
+        string? xdgState = Environment.GetEnvironmentVariable("XDG_STATE_HOME");
+        string baseDir = IsRootedDirectoryPath(xdgState)
+            ? xdgState!
+            : Path.Combine(GetDefaultHomeDirectory(), ".local", "state");
+        return Path.Combine(baseDir, "hterminal");
+    }
+
     public static string GetPluginsDirectory() => Path.Combine(GetDataDirectory(), "plugins");
-    public static string GetLogsDirectory() => Path.Combine(GetDataDirectory(), "logs");
+    public static string GetLogsDirectory() => Path.Combine(GetStateDirectory(), "logs");
+
+    private static bool IsRootedDirectoryPath(string? value)
+        => !string.IsNullOrWhiteSpace(value) && Path.IsPathFullyQualified(value);
 
     public static string ExpandPathVariables(string? raw)
     {
@@ -93,17 +110,69 @@ public static partial class AppPaths
                 : Path.Combine(GetDefaultHomeDirectory(), rest);
         }
 
-        result = WindowsEnvRegex().Replace(result, m =>
+        // Single-pass replacement prevents chained/double expansion of substituted values.
+        result = SinglePassEnvRegex().Replace(result, m =>
         {
-            string name = m.Groups[1].Value;
-            if (string.Equals(name, "USERPROFILE", StringComparison.OrdinalIgnoreCase) && !OperatingSystem.IsWindows())
-                return GetDefaultHomeDirectory();
-            return Environment.GetEnvironmentVariable(name) ?? m.Value;
+            if (m.Groups[1].Success)
+            {
+                string winName = m.Groups[1].Value;
+                if (OperatingSystem.IsWindows())
+                    return Environment.GetEnvironmentVariable(winName) ?? m.Value;
+                if (string.Equals(winName, "USERPROFILE", StringComparison.OrdinalIgnoreCase))
+                    return GetDefaultHomeDirectory();
+                return m.Value;
+            }
+
+            if (m.Groups[2].Success && !OperatingSystem.IsWindows())
+            {
+                string unixName = m.Groups[2].Value;
+                return Environment.GetEnvironmentVariable(unixName) ?? m.Value;
+            }
+
+            return m.Value;
         });
 
-        result = UnixEnvRegex().Replace(result, m =>
-            Environment.GetEnvironmentVariable(m.Groups[1].Value) ?? m.Value);
-
         return result;
+    }
+
+    public static void RestrictFilePermissionsToUser(string path)
+    {
+        if (OperatingSystem.IsWindows() || string.IsNullOrWhiteSpace(path))
+            return;
+
+        try
+        {
+            if (File.Exists(path))
+                File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        }
+        catch { }
+    }
+
+    public static void RestrictDirectoryPermissionsToUser(string path)
+    {
+        if (OperatingSystem.IsWindows() || string.IsNullOrWhiteSpace(path))
+            return;
+
+        try
+        {
+            if (Directory.Exists(path))
+                File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+        catch { }
+    }
+
+    public static bool IsSymlinkOrReparsePoint(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+                return File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint)
+                    || new FileInfo(path).LinkTarget is not null;
+            if (Directory.Exists(path))
+                return File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint)
+                    || new DirectoryInfo(path).LinkTarget is not null;
+        }
+        catch { }
+        return false;
     }
 }

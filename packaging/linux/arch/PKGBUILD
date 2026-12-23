@@ -5,9 +5,9 @@ pkgver=2.0.0
 pkgrel=1
 pkgdesc="A Modern Cross-Platform Terminal Emulator with Native Arabic RTL Support"
 arch=('x86_64' 'aarch64')
-url="https://github.com/hayderfuad/H-Terminal"
+url="https://github.com/asydalwr/H-Terminal"
 license=('MIT')
-depends=('fontconfig' 'freetype2' 'libx11' 'libice' 'libsm' 'icu' 'zlib')
+depends=('glibc' 'gcc-libs' 'fontconfig' 'freetype2' 'libx11' 'libice' 'libsm' 'icu' 'zlib' 'mesa')
 makedepends=('dotnet-sdk-8.0')
 optdepends=(
   'noto-fonts: recommended Arabic and Emoji font coverage'

@@ -2,7 +2,7 @@
 // Contact: +967776797221 | H-Terminal Cross-Platform Terminal Emulator
 
 using System.Collections;
-using System.Runtime.InteropServices;
+using System.Diagnostics;
 using System.Runtime.Versioning;
 using System.Text;
 using HTerminal.Core;
@@ -12,19 +12,23 @@ using HTerminal.Diagnostics;
 namespace HTerminal.Platform.Linux;
 
 /// <summary>
-/// Native Linux POSIX PTY host (openpty/posix_openpt + fork/setsid/TIOCSCTTY/execve + poll).
+/// Native Linux POSIX PTY host (posix_openpt + hterminal-pty-helper via .NET native Process.Start + poll).
+/// Eliminates fork()-in-CLR SIGSEGV crashes, FD leaks, stale errno reads, and Dispose() FD-reuse races.
 /// </summary>
 public sealed unsafe class LinuxPtyProcess : ITerminalPtyProcess
 {
     private int _masterFd;
     private int _wakeReadFd;
     private int _wakeWriteFd;
+    private readonly Process _helperProcess;
     private readonly int _childPid;
     private int _disposedFlag;
     private int _hasExitedFlag;
     private int? _exitCode;
+    private int _activeIoCount;
+    private readonly ManualResetEventSlim _ioIdleEvent = new(true);
     private readonly object _fdLock = new();
-    private readonly Thread _exitMonitorThread;
+    private readonly object _exitLock = new();
 
     public Stream InputStream { get; }
     public Stream OutputStream { get; }
@@ -36,22 +40,38 @@ public sealed unsafe class LinuxPtyProcess : ITerminalPtyProcess
     public event EventHandler<int>? Exited;
 
     [SupportedOSPlatform("linux")]
-    private LinuxPtyProcess(int masterFd, int wakeReadFd, int wakeWriteFd, int childPid)
+    private LinuxPtyProcess(int masterFd, int wakeReadFd, int wakeWriteFd, Process helperProcess)
     {
         _masterFd = masterFd;
         _wakeReadFd = wakeReadFd;
         _wakeWriteFd = wakeWriteFd;
-        _childPid = childPid;
+        _helperProcess = helperProcess;
+        _childPid = helperProcess.Id;
 
         InputStream = new LinuxPtyInputStream(this);
         OutputStream = new LinuxPtyOutputStream(this);
 
-        _exitMonitorThread = new Thread(MonitorChildExit)
+        helperProcess.EnableRaisingEvents = true;
+        helperProcess.Exited += OnHelperProcessExited;
+        if (helperProcess.HasExited)
+            OnHelperProcessExited(helperProcess, EventArgs.Empty);
+    }
+
+    private void OnHelperProcessExited(object? sender, EventArgs e)
+    {
+        int code = 0;
+        lock (_exitLock)
         {
-            IsBackground = true,
-            Name = $"HTerminal-WaitPid-{childPid}"
-        };
-        _exitMonitorThread.Start();
+            if (Volatile.Read(ref _hasExitedFlag) != 0)
+                return;
+
+            try { code = _helperProcess.ExitCode; } catch { code = 0; }
+            _exitCode = code;
+            Interlocked.Exchange(ref _hasExitedFlag, 1);
+        }
+
+        if (Volatile.Read(ref _disposedFlag) == 0)
+            Exited?.Invoke(this, code);
     }
 
     public static LinuxPtyProcess Start(PtyStartOptions options)
@@ -71,99 +91,102 @@ public sealed unsafe class LinuxPtyProcess : ITerminalPtyProcess
         if (args.Count == 0)
             args.Add("/bin/sh");
 
-        string? resolvedExe = ResolveExecutable(
-            args[0],
-            Environment.GetEnvironmentVariable("PATH"),
-            path => File.Exists(path));
+        string rawArg0 = args[0];
+        bool isLoginFlagArg0 = rawArg0.StartsWith('-') && rawArg0.Length > 1;
+        string lookupCmd = isLoginFlagArg0 ? rawArg0[1..] : rawArg0;
 
-        string execPath = resolvedExe ?? args[0];
-        args[0] = Path.GetFileName(execPath);
+        string? resolvedExe = ResolveExecutable(
+            lookupCmd,
+            Environment.GetEnvironmentVariable("PATH"),
+            LinuxNativeMethods.IsExecutableFile);
+
+        string execPath = resolvedExe ?? lookupCmd;
+        string argv0 = isLoginFlagArg0 ? $"-{Path.GetFileName(execPath)}" : Path.GetFileName(execPath);
+        args[0] = argv0;
 
         string workingDir = ResolveWorkingDirectory(options.WorkingDirectory);
-        List<string> envList = BuildEnvironmentList(options.EnvironmentVariables);
+        string helperPath = LocatePtyHelper();
+
+        short cols = (short)Math.Clamp((int)options.Columns, 1, short.MaxValue);
+        short rows = (short)Math.Clamp((int)options.Rows, 1, short.MaxValue);
 
         var initialSize = new LinuxNativeMethods.Winsize
         {
-            ws_col = (ushort)Math.Clamp((int)options.Columns, 1, short.MaxValue),
-            ws_row = (ushort)Math.Clamp((int)options.Rows, 1, short.MaxValue),
+            ws_col = (ushort)cols,
+            ws_row = (ushort)rows,
             ws_xpixel = 0,
             ws_ypixel = 0
         };
 
-        if (!LinuxNativeMethods.OpenPty(out int masterFd, out int slaveFd, initialSize))
-        {
-            int errno = Marshal.GetLastPInvokeError();
-            throw new IOException($"Failed to allocate Linux POSIX PTY via openpty/posix_openpt (errno={errno}).");
-        }
+        if (!LinuxNativeMethods.OpenMasterPty(out int masterFd, out string slavePtsPath, initialSize, out int openErr))
+            throw new IOException($"Failed to allocate Linux POSIX PTY via posix_openpt (errno={openErr}).");
 
         int* wakeFds = stackalloc int[2];
         wakeFds[0] = -1;
         wakeFds[1] = -1;
-        if (LinuxNativeMethods.CreatePipe(wakeFds) != 0)
+        if (LinuxNativeMethods.CreateWakePipe(wakeFds) != 0)
         {
+            int pipeErr = LinuxNativeMethods.GetErrno();
             LinuxNativeMethods.Close(masterFd);
-            LinuxNativeMethods.Close(slaveFd);
-            throw new IOException("Failed to create POSIX wakeup pipe for Linux PTY.");
+            throw new IOException($"Failed to create POSIX wakeup pipe for Linux PTY (errno={pipeErr}).");
         }
-
-        _ = LinuxNativeMethods.SetNonBlocking(masterFd);
-        _ = LinuxNativeMethods.SetNonBlocking(wakeFds[0]);
-        _ = LinuxNativeMethods.SetNonBlocking(wakeFds[1]);
-
-        IntPtr workDirPtr = IntPtr.Zero;
-        IntPtr execPathPtr = IntPtr.Zero;
-        IntPtr argvMem = IntPtr.Zero;
-        IntPtr envpMem = IntPtr.Zero;
-        var allocatedStrings = new List<IntPtr>();
 
         try
         {
-            workDirPtr = AllocUtf8(workingDir);
-            execPathPtr = AllocUtf8(execPath);
-
-            IntPtr* argvPtr = AllocNullTerminatedArray(args, allocatedStrings, out argvMem);
-            IntPtr* envpPtr = AllocNullTerminatedArray(envList, allocatedStrings, out envpMem);
-
-            int pid = LinuxNativeMethods.ForkAndExecPtyChild(
-                masterFd,
-                slaveFd,
-                workDirPtr,
-                execPathPtr,
-                argvPtr,
-                envpPtr);
-
-            LinuxNativeMethods.Close(slaveFd);
-            slaveFd = -1;
-
-            if (pid < 0)
+            var psi = new ProcessStartInfo
             {
-                int errno = Marshal.GetLastPInvokeError();
-                LinuxNativeMethods.Close(masterFd);
-                LinuxNativeMethods.Close(wakeFds[0]);
-                LinuxNativeMethods.Close(wakeFds[1]);
-                throw new IOException($"fork() failed when spawning Linux shell '{execPath}' (errno={errno}).");
-            }
+                FileName = helperPath,
+                WorkingDirectory = workingDir,
+                UseShellExecute = false,
+                RedirectStandardInput = false,
+                RedirectStandardOutput = false,
+                RedirectStandardError = false,
+                CreateNoWindow = true
+            };
 
-            StructuredLogger.Default.LogInfo("LinuxPty", $"Spawned PTY session PID={pid} exec='{execPath}' size={options.Columns}x{options.Rows}");
-            return new LinuxPtyProcess(masterFd, wakeFds[0], wakeFds[1], pid);
+            psi.ArgumentList.Add(slavePtsPath);
+            psi.ArgumentList.Add(cols.ToString());
+            psi.ArgumentList.Add(rows.ToString());
+            psi.ArgumentList.Add(execPath);
+            foreach (string arg in args)
+                psi.ArgumentList.Add(arg);
+
+            PopulateEnvironment(psi, options.EnvironmentVariables);
+
+            Process? proc = Process.Start(psi)
+                ?? throw new IOException($"Failed to start PTY helper '{helperPath}' for shell '{execPath}'.");
+
+            StructuredLogger.Default.LogInfo("LinuxPty", $"Spawned PTY session PID={proc.Id} exec='{execPath}' size={cols}x{rows}");
+            return new LinuxPtyProcess(masterFd, wakeFds[0], wakeFds[1], proc);
         }
         catch
         {
-            if (slaveFd >= 0) LinuxNativeMethods.Close(slaveFd);
             if (masterFd >= 0) LinuxNativeMethods.Close(masterFd);
             if (wakeFds[0] >= 0) LinuxNativeMethods.Close(wakeFds[0]);
             if (wakeFds[1] >= 0) LinuxNativeMethods.Close(wakeFds[1]);
             throw;
         }
-        finally
+    }
+
+    private static string LocatePtyHelper()
+    {
+        const string helperName = "hterminal-pty-helper";
+        string[] candidates =
+        [
+            Path.Combine(AppContext.BaseDirectory, helperName),
+            Path.Combine(Path.GetDirectoryName(typeof(LinuxPtyProcess).Assembly.Location) ?? string.Empty, helperName),
+            "/usr/lib/h-terminal/" + helperName,
+            "/opt/h-terminal/" + helperName
+        ];
+
+        foreach (string candidate in candidates)
         {
-            if (workDirPtr != IntPtr.Zero) Marshal.FreeHGlobal(workDirPtr);
-            if (execPathPtr != IntPtr.Zero) Marshal.FreeHGlobal(execPathPtr);
-            if (argvMem != IntPtr.Zero) Marshal.FreeHGlobal(argvMem);
-            if (envpMem != IntPtr.Zero) Marshal.FreeHGlobal(envpMem);
-            foreach (IntPtr ptr in allocatedStrings)
-                Marshal.FreeHGlobal(ptr);
+            if (!string.IsNullOrEmpty(candidate) && File.Exists(candidate))
+                return candidate;
         }
+
+        throw new FileNotFoundException(
+            $"Native Linux PTY helper '{helperName}' was not found next to '{AppContext.BaseDirectory}'. Rebuild HTerminal.Platform.Linux on Linux with a C compiler (gcc/cc).");
     }
 
     public static List<string> ParseCommandArguments(string commandLine)
@@ -266,22 +289,26 @@ public sealed unsafe class LinuxPtyProcess : ITerminalPtyProcess
         return Directory.Exists(expanded) ? expanded : (Directory.Exists(home) ? home : "/tmp");
     }
 
-    private static List<string> BuildEnvironmentList(IDictionary<string, string>? overrides)
+    private static void PopulateEnvironment(ProcessStartInfo psi, IDictionary<string, string>? overrides)
     {
-        var env = new SortedDictionary<string, string>(StringComparer.Ordinal);
-        foreach (DictionaryEntry entry in Environment.GetEnvironmentVariables())
+        // Restore original LD_LIBRARY_PATH if launched from AppImage so bundled libs never hijack child shells.
+        string? originalLd = Environment.GetEnvironmentVariable("HTERMINAL_ORIGINAL_LD_LIBRARY_PATH");
+        if (originalLd is not null)
         {
-            if (entry.Key is string key && entry.Value is string val && !string.IsNullOrEmpty(key))
-                env[key] = val;
+            if (originalLd.Length == 0)
+                psi.Environment.Remove("LD_LIBRARY_PATH");
+            else
+                psi.Environment["LD_LIBRARY_PATH"] = originalLd;
+            psi.Environment.Remove("HTERMINAL_ORIGINAL_LD_LIBRARY_PATH");
         }
 
-        env["TERM"] = "xterm-256color";
-        env["COLORTERM"] = "truecolor";
-        env["TERM_PROGRAM"] = AppMetadata.ProductName;
-        env["TERM_PROGRAM_VERSION"] = AppMetadata.GetVersionString();
+        psi.Environment["TERM"] = "xterm-256color";
+        psi.Environment["COLORTERM"] = "truecolor";
+        psi.Environment["TERM_PROGRAM"] = AppMetadata.ProductName;
+        psi.Environment["TERM_PROGRAM_VERSION"] = AppMetadata.GetVersionString();
 
-        if (!env.TryGetValue("LANG", out string? lang) || string.IsNullOrWhiteSpace(lang) || lang == "C" || lang == "POSIX")
-            env["LANG"] = "en_US.UTF-8";
+        if (!psi.Environment.TryGetValue("LANG", out string? lang) || string.IsNullOrWhiteSpace(lang) || lang == "C" || lang == "POSIX")
+            psi.Environment["LANG"] = "C.UTF-8";
 
         if (overrides is not null)
         {
@@ -289,36 +316,10 @@ public sealed unsafe class LinuxPtyProcess : ITerminalPtyProcess
             {
                 if (string.IsNullOrWhiteSpace(kvp.Key) || kvp.Key.Contains('=') || kvp.Key.Contains('\0'))
                     continue;
-                env[kvp.Key.Trim()] = AppPaths.ExpandPathVariables(kvp.Value.Replace("\0", string.Empty));
+                // Do not expand $VAR/%VAR% inside arbitrary env var override values (preserves literals/secrets).
+                psi.Environment[kvp.Key.Trim()] = kvp.Value.Replace("\0", string.Empty);
             }
         }
-
-        var result = new List<string>(env.Count);
-        foreach (var kvp in env)
-            result.Add($"{kvp.Key}={kvp.Value}");
-        return result;
-    }
-
-    private static IntPtr AllocUtf8(string value)
-    {
-        byte[] bytes = Encoding.UTF8.GetBytes(value + "\0");
-        IntPtr ptr = Marshal.AllocHGlobal(bytes.Length);
-        Marshal.Copy(bytes, 0, ptr, bytes.Length);
-        return ptr;
-    }
-
-    private static IntPtr* AllocNullTerminatedArray(List<string> items, List<IntPtr> tracker, out IntPtr blockPtr)
-    {
-        blockPtr = Marshal.AllocHGlobal(IntPtr.Size * (items.Count + 1));
-        IntPtr* arr = (IntPtr*)blockPtr;
-        for (int i = 0; i < items.Count; i++)
-        {
-            IntPtr itemPtr = AllocUtf8(items[i]);
-            tracker.Add(itemPtr);
-            arr[i] = itemPtr;
-        }
-        arr[items.Count] = IntPtr.Zero;
-        return arr;
     }
 
     [SupportedOSPlatform("linux")]
@@ -345,7 +346,7 @@ public sealed unsafe class LinuxPtyProcess : ITerminalPtyProcess
     [SupportedOSPlatform("linux")]
     public void SendSignal(PtySignal signal)
     {
-        if (Volatile.Read(ref _disposedFlag) != 0 || _childPid <= 0)
+        if (Volatile.Read(ref _disposedFlag) != 0 || _childPid <= 0 || HasExited)
             return;
 
         switch (signal)
@@ -360,11 +361,22 @@ public sealed unsafe class LinuxPtyProcess : ITerminalPtyProcess
                 SendSignalToForegroundGroup(LinuxNativeMethods.SIGQUIT, fallbackByte: 0x1C);
                 break;
             case PtySignal.Terminate:
-                _ = LinuxNativeMethods.Kill(-_childPid, LinuxNativeMethods.SIGTERM);
+                SendSignalToProcessGroup(LinuxNativeMethods.SIGTERM);
                 break;
             case PtySignal.Kill:
-                _ = LinuxNativeMethods.Kill(-_childPid, LinuxNativeMethods.SIGKILL);
+                SendSignalToProcessGroup(LinuxNativeMethods.SIGKILL);
                 break;
+        }
+    }
+
+    [SupportedOSPlatform("linux")]
+    private void SendSignalToProcessGroup(int posixSignal)
+    {
+        lock (_exitLock)
+        {
+            if (Volatile.Read(ref _hasExitedFlag) != 0)
+                return;
+            _ = LinuxNativeMethods.Kill(-_childPid, posixSignal);
         }
     }
 
@@ -380,8 +392,11 @@ public sealed unsafe class LinuxPtyProcess : ITerminalPtyProcess
 
         if (pgrp > 0)
         {
-            if (LinuxNativeMethods.Kill(-pgrp, posixSignal) == 0)
-                return;
+            lock (_exitLock)
+            {
+                if (Volatile.Read(ref _hasExitedFlag) == 0 && LinuxNativeMethods.Kill(-pgrp, posixSignal) == 0)
+                    return;
+            }
         }
 
         try
@@ -398,156 +413,159 @@ public sealed unsafe class LinuxPtyProcess : ITerminalPtyProcess
         if (_childPid <= 0 || HasExited)
             return;
 
-        _ = LinuxNativeMethods.Kill(-_childPid, LinuxNativeMethods.SIGHUP);
-        _ = LinuxNativeMethods.Kill(-_childPid, LinuxNativeMethods.SIGTERM);
+        SendSignalToProcessGroup(LinuxNativeMethods.SIGHUP);
+        SendSignalToProcessGroup(LinuxNativeMethods.SIGTERM);
 
-        // Allow brief graceful cleanup before SIGKILL if shell ignores SIGTERM.
         for (int i = 0; i < 6 && !HasExited; i++)
             Thread.Sleep(25);
 
         if (!HasExited)
-            _ = LinuxNativeMethods.Kill(-_childPid, LinuxNativeMethods.SIGKILL);
+            SendSignalToProcessGroup(LinuxNativeMethods.SIGKILL);
     }
 
-    [SupportedOSPlatform("linux")]
-    private void MonitorChildExit()
+    private bool EnterIo()
     {
-        while (_childPid > 0)
+        lock (_fdLock)
         {
-            int res = LinuxNativeMethods.WaitPid(_childPid, out int status, 0);
-            if (res == _childPid)
-            {
-                int code = LinuxNativeMethods.DecodeWaitExitCode(status);
-                _exitCode = code;
-                Interlocked.Exchange(ref _hasExitedFlag, 1);
-                if (Volatile.Read(ref _disposedFlag) == 0)
-                    Exited?.Invoke(this, code);
-                break;
-            }
-
-            if (res < 0)
-            {
-                int errno = Marshal.GetLastPInvokeError();
-                if (errno == LinuxNativeMethods.EINTR)
-                    continue;
-
-                _exitCode ??= 0;
-                Interlocked.Exchange(ref _hasExitedFlag, 1);
-                break;
-            }
+            if (Volatile.Read(ref _disposedFlag) != 0 || _masterFd < 0 || _wakeReadFd < 0)
+                return false;
+            int count = Interlocked.Increment(ref _activeIoCount);
+            if (count == 1)
+                _ioIdleEvent.Reset();
+            return true;
         }
+    }
+
+    private void ExitIo()
+    {
+        if (Interlocked.Decrement(ref _activeIoCount) == 0)
+            _ioIdleEvent.Set();
     }
 
     [SupportedOSPlatform("linux")]
     internal int ReadMaster(Span<byte> destination)
     {
-        if (destination.Length == 0 || Volatile.Read(ref _disposedFlag) != 0)
+        if (destination.Length == 0 || !EnterIo())
             return 0;
 
-        var fds = stackalloc LinuxNativeMethods.PollFd[2];
-        while (Volatile.Read(ref _disposedFlag) == 0)
+        try
         {
-            int masterFd;
-            int wakeFd;
-            lock (_fdLock)
+            var fds = stackalloc LinuxNativeMethods.PollFd[2];
+            while (Volatile.Read(ref _disposedFlag) == 0)
             {
-                masterFd = _masterFd;
-                wakeFd = _wakeReadFd;
-            }
-
-            if (masterFd < 0 || wakeFd < 0)
-                return 0;
-
-            fds[0] = new LinuxNativeMethods.PollFd { fd = masterFd, events = LinuxNativeMethods.POLLIN };
-            fds[1] = new LinuxNativeMethods.PollFd { fd = wakeFd, events = LinuxNativeMethods.POLLIN };
-
-            int pollResult = LinuxNativeMethods.Poll(fds, 2, -1);
-            if (pollResult < 0)
-            {
-                if (Marshal.GetLastPInvokeError() == LinuxNativeMethods.EINTR)
-                    continue;
-                return 0;
-            }
-
-            if ((fds[1].revents & LinuxNativeMethods.POLLIN) != 0 || Volatile.Read(ref _disposedFlag) != 0)
-                return 0;
-
-            if ((fds[0].revents & LinuxNativeMethods.POLLIN) != 0)
-            {
-                fixed (byte* bufPtr = destination)
+                int masterFd;
+                int wakeFd;
+                lock (_fdLock)
                 {
-                    nint n = LinuxNativeMethods.Read(masterFd, bufPtr, destination.Length);
-                    if (n > 0)
-                        return (int)n;
+                    masterFd = _masterFd;
+                    wakeFd = _wakeReadFd;
+                }
 
-                    if (n == 0)
-                        return 0;
+                if (masterFd < 0 || wakeFd < 0)
+                    return 0;
 
-                    int errno = Marshal.GetLastPInvokeError();
-                    if (errno is LinuxNativeMethods.EINTR or LinuxNativeMethods.EAGAIN)
+                fds[0] = new LinuxNativeMethods.PollFd { fd = masterFd, events = LinuxNativeMethods.POLLIN };
+                fds[1] = new LinuxNativeMethods.PollFd { fd = wakeFd, events = LinuxNativeMethods.POLLIN };
+
+                int pollResult = LinuxNativeMethods.Poll(fds, 2, -1);
+                if (pollResult < 0)
+                {
+                    if (LinuxNativeMethods.GetErrno() == LinuxNativeMethods.EINTR)
                         continue;
-
-                    // On Linux, master PTY returns EIO once the slave side closes.
                     return 0;
                 }
+
+                if ((fds[1].revents & LinuxNativeMethods.POLLIN) != 0 || Volatile.Read(ref _disposedFlag) != 0)
+                    return 0;
+
+                if ((fds[0].revents & LinuxNativeMethods.POLLIN) != 0)
+                {
+                    fixed (byte* bufPtr = destination)
+                    {
+                        nint n = LinuxNativeMethods.Read(masterFd, bufPtr, destination.Length);
+                        if (n > 0)
+                            return (int)n;
+
+                        if (n == 0)
+                            return 0;
+
+                        int errno = LinuxNativeMethods.GetErrno();
+                        if (errno is LinuxNativeMethods.EINTR or LinuxNativeMethods.EAGAIN)
+                            continue;
+
+                        // On Linux, master PTY returns EIO once the slave side closes.
+                        return 0;
+                    }
+                }
+
+                if ((fds[0].revents & (LinuxNativeMethods.POLLHUP | LinuxNativeMethods.POLLERR | LinuxNativeMethods.POLLNVAL)) != 0)
+                    return 0;
             }
 
-            if ((fds[0].revents & (LinuxNativeMethods.POLLHUP | LinuxNativeMethods.POLLERR | LinuxNativeMethods.POLLNVAL)) != 0)
-                return 0;
+            return 0;
         }
-
-        return 0;
+        finally
+        {
+            ExitIo();
+        }
     }
 
     [SupportedOSPlatform("linux")]
     internal void WriteMaster(ReadOnlySpan<byte> source)
     {
-        if (source.Length == 0 || Volatile.Read(ref _disposedFlag) != 0)
+        if (source.Length == 0 || !EnterIo())
             return;
 
-        var fds = stackalloc LinuxNativeMethods.PollFd[2];
-        int offset = 0;
-        while (offset < source.Length && Volatile.Read(ref _disposedFlag) == 0)
+        try
         {
-            int masterFd;
-            int wakeFd;
-            lock (_fdLock)
+            var fds = stackalloc LinuxNativeMethods.PollFd[2];
+            int offset = 0;
+            while (offset < source.Length && Volatile.Read(ref _disposedFlag) == 0)
             {
-                masterFd = _masterFd;
-                wakeFd = _wakeReadFd;
-            }
-
-            if (masterFd < 0)
-                break;
-
-            fixed (byte* srcPtr = source)
-            {
-                nint written = LinuxNativeMethods.Write(masterFd, srcPtr + offset, source.Length - offset);
-                if (written > 0)
+                int masterFd;
+                int wakeFd;
+                lock (_fdLock)
                 {
-                    offset += (int)written;
-                    continue;
+                    masterFd = _masterFd;
+                    wakeFd = _wakeReadFd;
                 }
 
-                if (written == 0)
+                if (masterFd < 0)
                     break;
 
-                int errno = Marshal.GetLastPInvokeError();
-                if (errno == LinuxNativeMethods.EINTR)
-                    continue;
-
-                if (errno == LinuxNativeMethods.EAGAIN && wakeFd >= 0)
+                fixed (byte* srcPtr = source)
                 {
-                    fds[0] = new LinuxNativeMethods.PollFd { fd = masterFd, events = LinuxNativeMethods.POLLOUT };
-                    fds[1] = new LinuxNativeMethods.PollFd { fd = wakeFd, events = LinuxNativeMethods.POLLIN };
-                    _ = LinuxNativeMethods.Poll(fds, 2, 100);
-                    if ((fds[1].revents & LinuxNativeMethods.POLLIN) != 0)
-                        break;
-                    continue;
-                }
+                    nint written = LinuxNativeMethods.Write(masterFd, srcPtr + offset, source.Length - offset);
+                    if (written > 0)
+                    {
+                        offset += (int)written;
+                        continue;
+                    }
 
-                break;
+                    if (written == 0)
+                        break;
+
+                    int errno = LinuxNativeMethods.GetErrno();
+                    if (errno == LinuxNativeMethods.EINTR)
+                        continue;
+
+                    if (errno == LinuxNativeMethods.EAGAIN && wakeFd >= 0)
+                    {
+                        fds[0] = new LinuxNativeMethods.PollFd { fd = masterFd, events = LinuxNativeMethods.POLLOUT };
+                        fds[1] = new LinuxNativeMethods.PollFd { fd = wakeFd, events = LinuxNativeMethods.POLLIN };
+                        _ = LinuxNativeMethods.Poll(fds, 2, 100);
+                        if ((fds[1].revents & LinuxNativeMethods.POLLIN) != 0)
+                            break;
+                        continue;
+                    }
+
+                    break;
+                }
             }
+        }
+        finally
+        {
+            ExitIo();
         }
     }
 
@@ -559,14 +577,27 @@ public sealed unsafe class LinuxPtyProcess : ITerminalPtyProcess
         if (!OperatingSystem.IsLinux())
             return;
 
+        // Wake any blocked ReadMaster/WriteMaster BEFORE terminating and closing descriptors.
+        int wakeWrite;
+        lock (_fdLock)
+        {
+            wakeWrite = _wakeWriteFd;
+        }
+        if (wakeWrite >= 0)
+        {
+            byte signalByte = 1;
+            _ = LinuxNativeMethods.Write(wakeWrite, &signalByte, 1);
+        }
+
         Terminate();
+
+        // Wait briefly for in-flight poll/read/write calls to exit so FDs are never recycled mid-syscall.
+        _ioIdleEvent.Wait(TimeSpan.FromMilliseconds(500));
 
         lock (_fdLock)
         {
             if (_wakeWriteFd >= 0)
             {
-                byte signalByte = 1;
-                _ = LinuxNativeMethods.Write(_wakeWriteFd, &signalByte, 1);
                 LinuxNativeMethods.Close(_wakeWriteFd);
                 _wakeWriteFd = -1;
             }
@@ -583,6 +614,11 @@ public sealed unsafe class LinuxPtyProcess : ITerminalPtyProcess
                 _wakeReadFd = -1;
             }
         }
+
+        _helperProcess.Exited -= OnHelperProcessExited;
+        try { _helperProcess.WaitForExit(200); } catch { }
+        _helperProcess.Dispose();
+        _ioIdleEvent.Dispose();
     }
 
     [SupportedOSPlatform("linux")]

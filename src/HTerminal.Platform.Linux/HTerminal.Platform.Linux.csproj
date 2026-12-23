@@ -8,4 +8,21 @@
     <ProjectReference Include="..\HTerminal.Core\HTerminal.Core.csproj" />
     <ProjectReference Include="..\HTerminal.Diagnostics\HTerminal.Diagnostics.csproj" />
   </ItemGroup>
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Linux'))">
+    <None Include="$(IntermediateOutputPath)hterminal-pty-helper" Link="hterminal-pty-helper" Condition="Exists('$(IntermediateOutputPath)hterminal-pty-helper')">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </None>
+  </ItemGroup>
+  <Target Name="BuildNativePtyHelper" BeforeTargets="AssignTargetPaths" Condition="$([MSBuild]::IsOSPlatform('Linux'))">
+    <MakeDir Directories="$(IntermediateOutputPath)" />
+    <Exec Command="cc -O2 -Wall -Wextra -Werror -o &quot;$(IntermediateOutputPath)hterminal-pty-helper&quot; &quot;$(MSBuildProjectDirectory)/Native/hterminal_pty_helper.c&quot; &amp;&amp; chmod 755 &quot;$(IntermediateOutputPath)hterminal-pty-helper&quot;" />
+    <ItemGroup>
+      <Content Include="$(IntermediateOutputPath)hterminal-pty-helper">
+        <Link>hterminal-pty-helper</Link>
+        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      </Content>
+    </ItemGroup>
+  </Target>
 </Project>

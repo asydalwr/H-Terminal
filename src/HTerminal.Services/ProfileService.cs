@@ -22,16 +22,26 @@ public sealed class ProfileService
         var discovered = provider?.DiscoverInstalledShells() ?? [];
         var merged = new List<TerminalProfile>();
 
+        var pathComparison = OperatingSystem.IsWindows()
+            ? StringComparison.OrdinalIgnoreCase
+            : StringComparison.Ordinal;
+
         // Keep user-configured profiles first
-        foreach (var p in settings.Profiles)
-            merged.Add(p);
+        if (settings.Profiles is not null)
+        {
+            foreach (var p in settings.Profiles)
+            {
+                if (p is not null)
+                    merged.Add(p);
+            }
+        }
 
         // Append auto-discovered shells that aren't already present
         foreach (var auto in discovered)
         {
             bool exists = merged.Any(p =>
                 string.Equals(p.Id, auto.Id, StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(p.CommandLine, auto.CommandLine, StringComparison.OrdinalIgnoreCase));
+                string.Equals(p.CommandLine, auto.CommandLine, pathComparison));
             if (!exists)
                 merged.Add(auto);
         }

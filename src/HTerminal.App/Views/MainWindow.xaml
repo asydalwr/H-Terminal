@@ -28,17 +28,37 @@
                 BorderThickness="0,0,0,1" Padding="8,4,4,0">
             <DockPanel LastChildFill="True">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True">
-                    <Button x:Name="BtnToolbarSearch" Content="🔍" ToolTip="بحث في الطرفية (Ctrl+Shift+F)" Style="{StaticResource FluentIconButton}" Click="ToggleSearch_Click"/>
-                    <Button x:Name="BtnToolbarPalette" Content="⌘" ToolTip="لوحة الأوامر (Ctrl+Shift+P)" Style="{StaticResource FluentIconButton}" Click="ToggleCommandPalette_Click"/>
-                    <Button x:Name="BtnToolbarSplitV" Content="◫" ToolTip="تقسيم عمودي" Style="{StaticResource FluentIconButton}" Click="SplitVertical_Click"/>
-                    <Button x:Name="BtnToolbarSplitH" Content="⬓" ToolTip="تقسيم أفقي" Style="{StaticResource FluentIconButton}" Click="SplitHorizontal_Click"/>
-                    <Button x:Name="BtnToolbarNewWindow" Content="❐" ToolTip="نافذة جديدة (Ctrl+Shift+N)" Style="{StaticResource FluentIconButton}" Click="NewWindow_Click"/>
-                    <Button x:Name="BtnToolbarSettings" Content="⚙" ToolTip="الإعدادات" Style="{StaticResource FluentIconButton}" Click="OpenSettings_Click"/>
-                    <Button x:Name="BtnToolbarAbout" Content="ℹ" ToolTip="حول H-Terminal" Style="{StaticResource FluentIconButton}" Click="OpenAbout_Click"/>
+                    <Button x:Name="BtnToolbarSearch" ToolTip="بحث في الطرفية (Ctrl+Shift+F)" AutomationProperties.Name="بحث في الطرفية" Style="{StaticResource FluentIconButton}" Click="ToggleSearch_Click">
+                        <Path Data="M11,4 A7,7 0 1,0 11,18 A7,7 0 1,0 11,4 M16.5,16.5 L21,21" Stroke="{DynamicResource ThemeForegroundBrush}" StrokeThickness="1.8" Width="14" Height="14" Stretch="Uniform"/>
+                    </Button>
+                    <Button x:Name="BtnToolbarPalette" ToolTip="لوحة الأوامر (Ctrl+Shift+P)" AutomationProperties.Name="لوحة الأوامر" Style="{StaticResource FluentIconButton}" Click="ToggleCommandPalette_Click">
+                        <Path Data="M4,6 L9,11 L4,16 M11,16 L20,16" Stroke="{DynamicResource ThemeForegroundBrush}" StrokeThickness="1.8" Width="14" Height="14" Stretch="Uniform"/>
+                    </Button>
+                    <Button x:Name="BtnToolbarSplitV" ToolTip="تقسيم عمودي (Alt+Shift+D)" AutomationProperties.Name="تقسيم عمودي" Style="{StaticResource FluentIconButton}" Click="SplitVertical_Click">
+                        <Path Data="M3,4 L21,4 L21,20 L3,20 Z M12,4 L12,20" Stroke="{DynamicResource ThemeForegroundBrush}" StrokeThickness="1.7" Width="14" Height="14" Stretch="Uniform"/>
+                    </Button>
+                    <Button x:Name="BtnToolbarSplitH" ToolTip="تقسيم أفقي (Alt+Shift+E)" AutomationProperties.Name="تقسيم أفقي" Style="{StaticResource FluentIconButton}" Click="SplitHorizontal_Click">
+                        <Path Data="M3,4 L21,4 L21,20 L3,20 Z M3,12 L21,12" Stroke="{DynamicResource ThemeForegroundBrush}" StrokeThickness="1.7" Width="14" Height="14" Stretch="Uniform"/>
+                    </Button>
+                    <Button x:Name="BtnToolbarNewWindow" ToolTip="نافذة جديدة (Ctrl+Shift+N)" AutomationProperties.Name="نافذة جديدة" Style="{StaticResource FluentIconButton}" Click="NewWindow_Click">
+                        <Path Data="M4,6 L18,6 L18,18 L4,18 Z M4,10 L18,10 M14,14 L22,14 M18,10 L18,18" Stroke="{DynamicResource ThemeForegroundBrush}" StrokeThickness="1.6" Width="14" Height="14" Stretch="Uniform"/>
+                    </Button>
+                    <Button x:Name="BtnToolbarSettings" ToolTip="الإعدادات (Ctrl+,)" AutomationProperties.Name="الإعدادات" Style="{StaticResource FluentIconButton}" Click="OpenSettings_Click">
+                        <Path Data="M12,8 A4,4 0 1,0 12,16 A4,4 0 1,0 12,8 M12,2 L12,5 M12,19 L12,22 M2,12 L5,12 M19,12 L22,12 M4.9,4.9 L7,7 M17,17 L19.1,19.1 M19.1,4.9 L17,7 M7,17 L4.9,19.1" Stroke="{DynamicResource ThemeForegroundBrush}" StrokeThickness="1.6" Width="14" Height="14" Stretch="Uniform"/>
+                    </Button>
+                    <Button x:Name="BtnToolbarAbout" ToolTip="حول H-Terminal" AutomationProperties.Name="حول H-Terminal" Style="{StaticResource FluentIconButton}" Click="OpenAbout_Click">
+                        <Path Data="M12,3 A9,9 0 1,0 12,21 A9,9 0 1,0 12,3 M12,11 L12,16 M12,8 L12,8.5" Stroke="{DynamicResource ThemeForegroundBrush}" StrokeThickness="1.7" Width="14" Height="14" Stretch="Uniform"/>
+                    </Button>
                     <Rectangle Width="1" Height="18" Fill="{DynamicResource ThemeBorderBrush}" Margin="6,0"/>
-                    <Button Content="—" Width="38" Style="{StaticResource FluentIconButton}" Click="Minimize_Click"/>
-                    <Button x:Name="MaxRestoreBtn" Content="☐" Width="38" Style="{StaticResource FluentIconButton}" Click="MaximizeRestore_Click"/>
-                    <Button Content="✕" Width="40" Style="{StaticResource FluentIconButton}" Click="CloseWindow_Click"/>
+                    <Button Width="38" ToolTip="تصغير النافذة" AutomationProperties.Name="تصغير" Style="{StaticResource FluentIconButton}" Click="Minimize_Click">
+                        <Path Data="M5,12 L19,12" Stroke="{DynamicResource ThemeForegroundBrush}" StrokeThickness="1.6" Width="11" Height="11" Stretch="Uniform"/>
+                    </Button>
+                    <Button x:Name="MaxRestoreBtn" Width="38" ToolTip="تكبير / استعادة" AutomationProperties.Name="تكبير أو استعادة" Style="{StaticResource FluentIconButton}" Click="MaximizeRestore_Click">
+                        <Path x:Name="MaxRestoreIcon" Data="M5,5 L19,5 L19,19 L5,19 Z" Stroke="{DynamicResource ThemeForegroundBrush}" StrokeThickness="1.6" Width="11" Height="11" Stretch="Uniform"/>
+                    </Button>
+                    <Button Width="40" ToolTip="إغلاق النافذة" AutomationProperties.Name="إغلاق" Style="{StaticResource FluentIconButton}" Click="CloseWindow_Click">
+                        <Path Data="M6,6 L18,18 M18,6 L6,18" Stroke="{DynamicResource ThemeForegroundBrush}" StrokeThickness="1.7" Width="11" Height="11" Stretch="Uniform"/>
+                    </Button>
                 </StackPanel>
 
                 <DockPanel LastChildFill="True" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True">
@@ -47,8 +67,12 @@
                         <TextBlock Text="H-Terminal" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource ThemeAccentBrush}" VerticalAlignment="Center" Margin="0,0,10,0"/>
                     </StackPanel>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0,8,0">
-                        <Button Content="＋" ToolTip="تبويب جديد (Shell الافتراضي)" Style="{StaticResource FluentIconButton}" Click="NewTabDefault_Click"/>
-                        <Button x:Name="ProfileDropdownBtn" Content="⌄" ToolTip="اختيار ملف Shell لفتح تبويب جديد" Padding="6,4" Style="{StaticResource FluentIconButton}" Click="OpenProfileMenu_Click"/>
+                        <Button ToolTip="تبويب جديد (Ctrl+Shift+T)" AutomationProperties.Name="تبويب جديد" Style="{StaticResource FluentIconButton}" Click="NewTabDefault_Click">
+                            <Path Data="M12,5 L12,19 M5,12 L19,12" Stroke="{DynamicResource ThemeForegroundBrush}" StrokeThickness="1.8" Width="12" Height="12" Stretch="Uniform"/>
+                        </Button>
+                        <Button x:Name="ProfileDropdownBtn" ToolTip="اختيار ملف Shell لفتح تبويب جديد" AutomationProperties.Name="اختيار ملف Shell" Padding="6,4" Style="{StaticResource FluentIconButton}" Click="OpenProfileMenu_Click">
+                            <Path Data="M6,9 L12,15 L18,9" Stroke="{DynamicResource ThemeForegroundBrush}" StrokeThickness="1.8" Width="11" Height="11" Stretch="Uniform"/>
+                        </Button>
                     </StackPanel>
                     <ScrollViewer x:Name="TabsScrollViewer" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
                         <StackPanel x:Name="TabsPanel" Orientation="Horizontal"/>
@@ -57,40 +81,42 @@
             </DockPanel>
         </Border>
 
-        <Border x:Name="SearchBar" Grid.Row="1" Visibility="Collapsed"
+        <Border x:Name="SearchBar" Grid.Row="1" Visibility="Collapsed" FlowDirection="RightToLeft"
                 Background="{DynamicResource ThemeSurfaceBrush}"
                 BorderBrush="{DynamicResource ThemeBorderBrush}"
                 BorderThickness="0,0,0,1" Padding="10,6">
             <StackPanel Orientation="Horizontal">
                 <TextBlock Text="بحث في الطرفية:" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                <TextBox x:Name="SearchInput" Width="260" Padding="6,4"
+                <TextBox x:Name="SearchInput" Width="260" Padding="6,4" AutomationProperties.Name="مربع البحث"
                          Background="{DynamicResource ThemeBackgroundBrush}"
                          Foreground="{DynamicResource ThemeForegroundBrush}"
                          CaretBrush="{DynamicResource ThemeForegroundBrush}"
                          BorderBrush="{DynamicResource ThemeAccentBrush}"
                          TextChanged="SearchInput_TextChanged" KeyDown="SearchInput_KeyDown"/>
-                <CheckBox x:Name="SearchCaseCheck" Content="Aa" ToolTip="مطابقة حالة الأحرف"
+                <CheckBox x:Name="SearchCaseCheck" Content="Aa" ToolTip="مطابقة حالة الأحرف" FlowDirection="LeftToRight"
                           Foreground="{DynamicResource ThemeForegroundBrush}"
                           VerticalAlignment="Center" Margin="8,0,4,0"
                           Checked="SearchCaseCheck_Changed" Unchecked="SearchCaseCheck_Changed"/>
-                <TextBlock x:Name="SearchCountText" Text="0 / 0" VerticalAlignment="Center" Margin="10,0" Foreground="{DynamicResource ThemeMutedBrush}"/>
-                <Button Content="السابق ▲" Style="{StaticResource FluentIconButton}" Click="SearchPrev_Click"/>
-                <Button Content="التالي ▼" Style="{StaticResource FluentIconButton}" Click="SearchNext_Click"/>
-                <Button Content="✕" Style="{StaticResource FluentIconButton}" Margin="8,0,0,0" Click="CloseSearch_Click"/>
+                <TextBlock x:Name="SearchCountText" Text="0 / 0" VerticalAlignment="Center" Margin="10,0" FlowDirection="LeftToRight" Foreground="{DynamicResource ThemeMutedBrush}"/>
+                <Button Content="السابق" ToolTip="النتيجة السابقة" AutomationProperties.Name="النتيجة السابقة" Style="{StaticResource FluentIconButton}" Click="SearchPrev_Click"/>
+                <Button Content="التالي" ToolTip="النتيجة التالية" AutomationProperties.Name="النتيجة التالية" Style="{StaticResource FluentIconButton}" Click="SearchNext_Click"/>
+                <Button ToolTip="إغلاق البحث (Esc)" AutomationProperties.Name="إغلاق البحث" Style="{StaticResource FluentIconButton}" Margin="8,0,0,0" Click="CloseSearch_Click">
+                    <Path Data="M6,6 L18,18 M18,6 L6,18" Stroke="{DynamicResource ThemeForegroundBrush}" StrokeThickness="1.7" Width="11" Height="11" Stretch="Uniform"/>
+                </Button>
             </StackPanel>
         </Border>
 
-        <Grid Grid.Row="2">
+        <Grid Grid.Row="2" FlowDirection="LeftToRight">
             <ContentControl x:Name="WorkspaceHost"/>
 
             <Border x:Name="CommandPaletteOverlay" Visibility="Collapsed" VerticalAlignment="Top" HorizontalAlignment="Center"
-                    Width="580" Margin="0,24,0,0"
+                    Width="580" Margin="0,24,0,0" FlowDirection="RightToLeft"
                     Background="{DynamicResource ThemeSurfaceBrush}"
                     BorderBrush="{DynamicResource ThemeAccentBrush}"
                     BorderThickness="1.5" CornerRadius="10" Padding="12">
                 <StackPanel>
                     <TextBlock Text="لوحة الأوامر — Command Palette" FontSize="11" Foreground="{DynamicResource ThemeMutedBrush}" Margin="0,0,0,6"/>
-                    <TextBox x:Name="PaletteFilterInput" Padding="8,6" FontSize="14"
+                    <TextBox x:Name="PaletteFilterInput" Padding="8,6" FontSize="14" AutomationProperties.Name="تصفية لوحة الأوامر"
                              Background="{DynamicResource ThemeBackgroundBrush}"
                              Foreground="{DynamicResource ThemeForegroundBrush}"
                              CaretBrush="{DynamicResource ThemeForegroundBrush}"
@@ -102,7 +128,7 @@
             </Border>
         </Grid>
 
-        <Border x:Name="CommandAssistBar" Grid.Row="3"
+        <Border x:Name="CommandAssistBar" Grid.Row="3" FlowDirection="LeftToRight"
                 Background="{DynamicResource ThemeSurfaceBrush}"
                 BorderBrush="{DynamicResource ThemeBorderBrush}"
                 BorderThickness="0,1,0,0" Padding="10,5">
@@ -112,9 +138,9 @@
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <TextBlock Grid.Column="0" Text="أمر سريع ❯" Foreground="{DynamicResource ThemeAccentBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <TextBlock Grid.Column="0" Text="أمر سريع" Foreground="{DynamicResource ThemeAccentBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                 <StackPanel Grid.Column="1">
-                    <TextBox x:Name="QuickCommandInput" Padding="6,4"
+                    <TextBox x:Name="QuickCommandInput" Padding="6,4" AutomationProperties.Name="شريط الأمر السريع"
                              Background="{DynamicResource ThemeChromeBrush}"
                              Foreground="{DynamicResource ThemeForegroundBrush}"
                              CaretBrush="{DynamicResource ThemeForegroundBrush}"
@@ -123,11 +149,11 @@
                     <StackPanel x:Name="SuggestionsPanel" Orientation="Horizontal" Margin="0,4,0,0"/>
                 </StackPanel>
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="8,0,0,0" VerticalAlignment="Top">
-                    <Button Content="إرسال" Padding="12,4" Style="{StaticResource FluentIconButton}" Click="SendQuickCommand_Click"/>
-                    <Button Content="Ctrl+C" ToolTip="إرسال إشارة المقاطعة Ctrl+C" Style="{StaticResource FluentIconButton}" Click="SendCtrlC_Click"/>
-                    <Button Content="مسح" ToolTip="مسح شاشة الطرفية" Style="{StaticResource FluentIconButton}" Click="ClearTerminal_Click"/>
-                    <Button Content="تصدير" ToolTip="تصدير مخرجات الجلسة" Style="{StaticResource FluentIconButton}" Click="ExportOutput_Click"/>
-                    <Button Content="إيقاف" ToolTip="إيقاف العملية العالقة" Foreground="#F87171" Style="{StaticResource FluentIconButton}" Click="KillStuckSession_Click"/>
+                    <Button Content="إرسال" Padding="12,4" AutomationProperties.Name="إرسال الأمر السريع" Style="{StaticResource FluentIconButton}" Click="SendQuickCommand_Click"/>
+                    <Button Content="Ctrl+C" ToolTip="إرسال إشارة المقاطعة Ctrl+C" AutomationProperties.Name="إرسال Ctrl+C" Style="{StaticResource FluentIconButton}" Click="SendCtrlC_Click"/>
+                    <Button Content="مسح" ToolTip="مسح شاشة الطرفية" AutomationProperties.Name="مسح الشاشة" Style="{StaticResource FluentIconButton}" Click="ClearTerminal_Click"/>
+                    <Button Content="تصدير" ToolTip="تصدير مخرجات الجلسة" AutomationProperties.Name="تصدير المخرجات" Style="{StaticResource FluentIconButton}" Click="ExportOutput_Click"/>
+                    <Button Content="إيقاف" ToolTip="إيقاف العملية العالقة" AutomationProperties.Name="إيقاف العملية" Foreground="#F87171" Style="{StaticResource FluentIconButton}" Click="KillStuckSession_Click"/>
                 </StackPanel>
             </Grid>
         </Border>

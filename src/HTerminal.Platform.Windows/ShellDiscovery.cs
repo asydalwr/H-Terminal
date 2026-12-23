@@ -119,14 +119,22 @@ public static class ShellDiscovery
             var distros = DiscoverWslDistros();
             if (distros.Count > 0)
             {
+                var seenIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach (var distro in distros)
                 {
+                    string slug = distro.Trim().ToLowerInvariant().Replace(' ', '-');
+                    string id = $"wsl-{slug}";
+                    int suffix = 2;
+                    while (!seenIds.Add(id))
+                        id = $"wsl-{slug}-{suffix++}";
+
+                    string escapedDistro = distro.Replace("\"", "\\\"").Replace("\0", string.Empty);
                     profiles.Add(new TerminalProfile
                     {
-                        Id = $"wsl-{distro.ToLowerInvariant().Replace(' ', '-')}",
+                        Id = id,
                         Name = $"WSL • {distro}",
                         CommandLine = wsl,
-                        Arguments = $"-d \"{distro}\"",
+                        Arguments = $"-d \"{escapedDistro}\"",
                         WorkingDirectory = "%USERPROFILE%",
                         IconGlyph = "\uE774",
                         IsAutoDiscovered = true
@@ -154,6 +162,7 @@ public static class ShellDiscovery
     private static List<string> DiscoverWslDistros()
     {
         var list = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         try
         {
             using var lxss = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Lxss");
@@ -162,8 +171,13 @@ public static class ShellDiscovery
             foreach (var subName in lxss.GetSubKeyNames())
             {
                 using var sub = lxss.OpenSubKey(subName);
-                if (sub?.GetValue("DistributionName") is string name && !string.IsNullOrWhiteSpace(name))
-                    list.Add(name);
+                if (sub?.GetValue("DistributionName") is string name &&
+                    !string.IsNullOrWhiteSpace(name) &&
+                    !name.Contains('\0') &&
+                    seen.Add(name.Trim()))
+                {
+                    list.Add(name.Trim());
+                }
             }
         }
         catch { }

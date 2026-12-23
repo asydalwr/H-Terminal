@@ -16,6 +16,7 @@ public static class ArabicUnicode
     public static bool IsArabicBlock(char c) =>
         (c >= '\u0600' && c <= '\u06FF') ||
         (c >= '\u0750' && c <= '\u077F') ||
+        (c >= '\u0870' && c <= '\u089F') ||
         (c >= '\u08A0' && c <= '\u08FF') ||
         (c >= '\uFB50' && c <= '\uFDFF') ||
         (c >= '\uFE70' && c <= '\uFEFF');
@@ -29,6 +30,7 @@ public static class ArabicUnicode
         (c >= '\u06FA' && c <= '\u06FC') ||
         c == '\u06FF' ||
         (c >= '\u0750' && c <= '\u077F') ||
+        (c >= '\u0870' && c <= '\u089F') ||
         (c >= '\u08A0' && c <= '\u08D2');
 
     public static bool IsArabicDiacritic(char c) =>
@@ -60,7 +62,24 @@ public static class ArabicUnicode
         for (int i = 0; i < text.Length; i++)
         {
             char c = text[i];
-            if (IsArabicLetter(c) || IsArabicIndicDigit(c) || IsArabicDiacritic(c) || IsArabicPunctuation(c))
+            if (IsArabicLetter(c) || IsArabicIndicDigit(c) || IsArabicDiacritic(c) || IsArabicPunctuation(c) ||
+                (c >= '\uFB50' && c <= '\uFDFF') || (c >= '\uFE70' && c <= '\uFEFF'))
+                return true;
+        }
+        return false;
+    }
+
+    public static bool ContainsRtlOrBidiTrigger(ReadOnlySpan<char> text)
+    {
+        for (int i = 0; i < text.Length; i++)
+        {
+            char c = text[i];
+            if (IsArabicLetter(c) || IsArabicIndicDigit(c) || IsArabicDiacritic(c) || IsArabicPunctuation(c) ||
+                c is '\u061C' or '\u200E' or '\u200F' ||
+                (c >= '\u0590' && c <= '\u05FF') ||
+                (c >= '\u0700' && c <= '\u07FF') ||
+                (c >= '\uFB50' && c <= '\uFDFF') ||
+                (c >= '\uFE70' && c <= '\uFEFF'))
                 return true;
         }
         return false;

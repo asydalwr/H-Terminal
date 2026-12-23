@@ -196,8 +196,8 @@ public static class DirectWriteInterop
         int GetFontStyle2(uint currentPosition, out int fontStyle, out DWRITE_TEXT_RANGE textRange);
         int GetFontStretch2(uint currentPosition, out int fontStretch, out DWRITE_TEXT_RANGE textRange);
         int GetFontSize2(uint currentPosition, out float fontSize, out DWRITE_TEXT_RANGE textRange);
-        int GetUnderline(uint currentPosition, out bool hasUnderline, out DWRITE_TEXT_RANGE textRange);
-        int GetStrikethrough(uint currentPosition, out bool hasStrikethrough, out DWRITE_TEXT_RANGE textRange);
+        int GetUnderline(uint currentPosition, [MarshalAs(UnmanagedType.Bool)] out bool hasUnderline, out DWRITE_TEXT_RANGE textRange);
+        int GetStrikethrough(uint currentPosition, [MarshalAs(UnmanagedType.Bool)] out bool hasStrikethrough, out DWRITE_TEXT_RANGE textRange);
         int GetDrawingEffect(uint currentPosition, out IntPtr drawingEffect, out DWRITE_TEXT_RANGE textRange);
         int GetInlineObject(uint currentPosition, out IntPtr inlineObject, out DWRITE_TEXT_RANGE textRange);
         int GetTypography(uint currentPosition, out IntPtr typography, out DWRITE_TEXT_RANGE textRange);
@@ -206,13 +206,16 @@ public static class DirectWriteInterop
         int Draw(IntPtr clientDrawingContext, IntPtr renderer, float originX, float originY);
         int GetLineMetrics(IntPtr lineMetrics, uint maxLineCount, out uint actualLineCount);
         int GetMetrics(out DWRITE_TEXT_METRICS textMetrics);
-        int GetOverhangMetrics(out IntPtr overhangs);
+        int GetOverhangMetrics(out DWRITE_OVERHANG_METRICS overhangs);
         int GetClusterMetrics(IntPtr clusterMetrics, uint maxClusterCount, out uint actualClusterCount);
         int DetermineMinWidth(out float minWidth);
         int HitTestPoint(float pointX, float pointY, [MarshalAs(UnmanagedType.Bool)] out bool isTrailingHit, [MarshalAs(UnmanagedType.Bool)] out bool isInside, out DWRITE_HIT_TEST_METRICS hitTestMetrics);
         int HitTestTextPosition(uint textPosition, [MarshalAs(UnmanagedType.Bool)] bool isTrailingHit, out float pointX, out float pointY, out DWRITE_HIT_TEST_METRICS hitTestMetrics);
         int HitTestTextRange(uint textPosition, uint textLength, float originX, float originY, IntPtr hitTestMetrics, uint maxHitTestMetricsCount, out uint actualHitTestMetricsCount);
     }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct DWRITE_OVERHANG_METRICS { public float Left; public float Top; public float Right; public float Bottom; }
 
     [StructLayout(LayoutKind.Sequential)]
     private struct DWRITE_TEXT_RANGE { public uint StartPosition; public uint Length; }

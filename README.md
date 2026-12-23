@@ -22,7 +22,7 @@
 ## Key Capabilities
 
 - **True Arabic RTL Terminal Experience:** Strict separation between logical buffer storage (so commands, pipelines, `git`, and copy/paste never reverse) and visual OpenType shaped rendering.
-- **Workspaces & Navigation:** Multiple independent windows (`Ctrl+Shift+N`), draggable & pinnable tabs, horizontal & vertical split panes with resizable splitters, Command Palette (`Ctrl+Shift+P`), incremental buffer search (`Ctrl+F`), and command history suggestions.
+- **Workspaces & Navigation:** Multiple independent windows (`Ctrl+Shift+N`), draggable & pinnable tabs, horizontal & vertical split panes with resizable splitters, Command Palette (`Ctrl+Shift+P`), incremental buffer search (`Ctrl+Shift+F`), and command history suggestions.
 - **Security by Design:** Never auto-elevates (`asInvoker` on Windows, current UID on Linux); confirms dangerous multi-line or oversized clipboard pastes (`SecurityGuard`); sanitizes external URL clicks (`http`/`https` only); zero telemetry.
 
 ## Documentation Index

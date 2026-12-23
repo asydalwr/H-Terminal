@@ -36,7 +36,7 @@ public enum TerminalModifiers
 
 /// <summary>
 /// Encodes keyboard input, mouse reports, and pasted text into VT sequences and UTF-8 bytes.
-/// Strictly preserves logical Arabic text without reversing or altering commands.
+/// Strictly preserves logical Arabic text and neutralizes bracketed-paste escape breakouts.
 /// </summary>
 public static class InputEncoder
 {
@@ -54,20 +54,73 @@ public static class InputEncoder
         if (string.IsNullOrEmpty(pastedText))
             return Array.Empty<byte>();
 
-        // Normalize CRLF/LF -> CR for terminal shells while keeping exact Arabic logical order
-        string normalized = pastedText.Replace("\r\n", "\r").Replace("\n", "\r");
+        // Normalize CRLF/LF -> CR for terminal shells while keeping exact Arabic logical order.
+        string normalized = pastedText
+            .Replace("\r\n", "\r", StringComparison.Ordinal)
+            .Replace("\n", "\r", StringComparison.Ordinal);
+
         if (!bracketedPasteEnabled)
             return Utf8NoBom.GetBytes(normalized);
 
-        return Utf8NoBom.GetBytes($"\x1b[200~{normalized}\x1b[201~");
+        // Strip ESC/C1 CSI and bracketed-paste end markers so pasted text can never break out
+        // of ESC[200~ ... ESC[201~ and execute unintended shell commands.
+        string sanitized = SanitizeForBracketedPaste(normalized);
+        return Utf8NoBom.GetBytes($"\x1b[200~{sanitized}\x1b[201~");
     }
 
-    public static byte[] EncodeControlChar(char asciiLetter)
+    private static string SanitizeForBracketedPaste(string input)
     {
-        char upper = char.ToUpperInvariant(asciiLetter);
+        var sb = new StringBuilder(input.Length);
+        for (int i = 0; i < input.Length; i++)
+        {
+            char c = input[i];
+            if (c is '\x1b' or '\x9b')
+            {
+                // Skip explicit bracketed-paste end sequence markers completely.
+                if (input.AsSpan(i).StartsWith("\x1b[201~", StringComparison.Ordinal))
+                {
+                    i += 5;
+                    continue;
+                }
+                if (input.AsSpan(i).StartsWith("\x1b[200~", StringComparison.Ordinal))
+                {
+                    i += 5;
+                    continue;
+                }
+                if (input.AsSpan(i).StartsWith("\u009B201~", StringComparison.Ordinal))
+                {
+                    i += 4;
+                    continue;
+                }
+                if (input.AsSpan(i).StartsWith("\u009B200~", StringComparison.Ordinal))
+                {
+                    i += 4;
+                    continue;
+                }
+                continue;
+            }
+            sb.Append(c);
+        }
+        return sb.ToString();
+    }
+
+    public static byte[] EncodeControlChar(char ch)
+    {
+        char upper = char.ToUpperInvariant(ch);
         if (upper >= 'A' && upper <= 'Z')
             return [(byte)(upper - 'A' + 1)];
-        return Array.Empty<byte>();
+
+        return ch switch
+        {
+            '@' or ' ' or '2' => [0x00],
+            '[' or '3' => [0x1B],
+            '\\' or '4' => [0x1C],
+            ']' or '5' => [0x1D],
+            '^' or '6' => [0x1E],
+            '_' or '/' or '7' => [0x1F],
+            '?' or '8' => [0x7F],
+            _ => Array.Empty<byte>()
+        };
     }
 
     public static byte[] EncodeSpecialKey(TerminalKey key, TerminalModifiers mods, bool applicationCursorKeys)
@@ -75,14 +128,12 @@ public static class InputEncoder
         int xtermMod = GetXtermModifierParam(mods);
 
         if (key == TerminalKey.Break)
-            return [0x03]; // Interrupt signal (ETX) for ConPTY processes
+            return [0x03]; // Interrupt signal (ETX)
 
         string seq = key switch
         {
             TerminalKey.Enter => (mods & TerminalModifiers.Alt) != 0 ? "\x1b\r" : "\r",
-            TerminalKey.Backspace => (mods & TerminalModifiers.Alt) != 0
-                ? "\x1b\x7f"
-                : ((mods & TerminalModifiers.Control) != 0 ? "\x08" : "\x7f"),
+            TerminalKey.Backspace => EncodeBackspace(mods),
             TerminalKey.Tab => (mods & TerminalModifiers.Shift) != 0 ? "\x1b[Z" : "\t",
             TerminalKey.Escape => "\x1b",
             TerminalKey.Up => FormatCursorOrHomeEnd('A', xtermMod, applicationCursorKeys),
@@ -113,8 +164,20 @@ public static class InputEncoder
         return string.IsNullOrEmpty(seq) ? Array.Empty<byte>() : Encoding.ASCII.GetBytes(seq);
     }
 
+    private static string EncodeBackspace(TerminalModifiers mods)
+    {
+        bool alt = (mods & TerminalModifiers.Alt) != 0;
+        bool ctrl = (mods & TerminalModifiers.Control) != 0;
+        if (alt && ctrl) return "\x1b\x08";
+        if (alt) return "\x1b\x7f";
+        if (ctrl) return "\x08";
+        return "\x7f";
+    }
+
     public static byte[] EncodeMouseSgr(int buttonCode, int oneBasedCol, int oneBasedRow, bool isPressed)
     {
+        if (buttonCode < 0)
+            buttonCode = 0;
         char suffix = isPressed ? 'M' : 'm';
         return Encoding.ASCII.GetBytes($"\x1b[<{buttonCode};{Math.Max(1, oneBasedCol)};{Math.Max(1, oneBasedRow)}{suffix}");
     }

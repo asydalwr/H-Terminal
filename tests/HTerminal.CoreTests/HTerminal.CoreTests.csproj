@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>HTerminal.CoreTests</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\HTerminal.UnitTests\VtParserAndStateTests.cs" Link="Shared\VtParserAndStateTests.cs" />
+    <Compile Include="..\HTerminal.UnitTests\InputEncoderAndSecurityTests.cs" Link="Shared\InputEncoderAndSecurityTests.cs" />
+    <Compile Include="..\HTerminal.UnitTests\CrossPlatformCoreAndPluginTests.cs" Link="Shared\CrossPlatformCoreAndPluginTests.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\HTerminal.Core\HTerminal.Core.csproj" />
+    <ProjectReference Include="..\..\src\HTerminal.Arabic\HTerminal.Arabic.csproj" />
+    <ProjectReference Include="..\..\src\HTerminal.Engine\HTerminal.Engine.csproj" />
+    <ProjectReference Include="..\..\src\HTerminal.Configuration\HTerminal.Configuration.csproj" />
+    <ProjectReference Include="..\..\src\HTerminal.Services\HTerminal.Services.csproj" />
+    <ProjectReference Include="..\..\src\HTerminal.Diagnostics\HTerminal.Diagnostics.csproj" />
+    <ProjectReference Include="..\..\src\HTerminal.Plugins\HTerminal.Plugins.csproj" />
+  </ItemGroup>
+</Project>

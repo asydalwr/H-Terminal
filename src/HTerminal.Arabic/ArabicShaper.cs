@@ -17,8 +17,8 @@ public sealed record ShapedArabicResult(
     IReadOnlyList<ShapedGlyph> Glyphs);
 
 /// <summary>
-/// Contextual Arabic glyph shaper supporting Isolated, Initial, Medial, Final forms,
-/// mandatory Lam-Alef ligatures, transparent diacritics (Harakat), and Persian letters.
+/// O(N) contextual Arabic glyph shaper supporting Isolated, Initial, Medial, Final forms,
+/// mandatory Lam-Alef ligatures, transparent diacritics (Harakat), surrogate pairs, and extended Arabic letters.
 /// Strictly preserves logical text immutability and tracks logical-to-visual spans.
 /// </summary>
 public static class ArabicShaper
@@ -28,16 +28,49 @@ public static class ArabicShaper
         if (string.IsNullOrEmpty(logicalText))
             return new ShapedArabicResult(string.Empty, string.Empty, Array.Empty<ShapedGlyph>());
 
-        var glyphs = new List<ShapedGlyph>(logicalText.Length);
-        var sb = new StringBuilder(logicalText.Length);
         int len = logicalText.Length;
+        var joinTypes = new ArabicJoiningType[len];
+        for (int i = 0; i < len; i++)
+            joinTypes[i] = ArabicJoiningTable.GetJoiningType(logicalText[i]);
+
+        // Precompute previous and next non-transparent indices in O(N) to prevent O(N^2) diacritic DoS.
+        var prevNonTrans = new int[len];
+        int last = -1;
+        for (int i = 0; i < len; i++)
+        {
+            prevNonTrans[i] = last;
+            if (joinTypes[i] != ArabicJoiningType.Transparent)
+                last = i;
+        }
+
+        var nextNonTrans = new int[len];
+        int next = -1;
+        for (int i = len - 1; i >= 0; i--)
+        {
+            nextNonTrans[i] = next;
+            if (joinTypes[i] != ArabicJoiningType.Transparent)
+                next = i;
+        }
+
+        var glyphs = new List<ShapedGlyph>(len);
+        var sb = new StringBuilder(len);
 
         for (int i = 0; i < len; i++)
         {
             char current = logicalText[i];
 
+            // Keep UTF-16 surrogate pairs intact as a single glyph.
+            if (char.IsHighSurrogate(current) && i + 1 < len && char.IsLowSurrogate(logicalText[i + 1]))
+            {
+                string pair = logicalText.Substring(i, 2);
+                sb.Append(pair);
+                glyphs.Add(new ShapedGlyph(pair, i, 2, IsLigature: false));
+                i++;
+                continue;
+            }
+
             // Transparent diacritics attach visually to the preceding shaped glyph if present.
-            if (ArabicJoiningTable.GetJoiningType(current) == ArabicJoiningType.Transparent)
+            if (joinTypes[i] == ArabicJoiningType.Transparent)
             {
                 sb.Append(current);
                 if (glyphs.Count > 0)
@@ -59,23 +92,23 @@ public static class ArabicShaper
             // Check mandatory Lam-Alef ligature (skipping transparent diacritics between Lam and Alef)
             if (current == '\u0644')
             {
-                int nextNonTransparent = FindNextNonTransparent(logicalText, i + 1);
-                if (nextNonTransparent >= 0)
+                int nextIdx = nextNonTrans[i];
+                if (nextIdx >= 0)
                 {
-                    char nextChar = logicalText[nextNonTransparent];
-                    bool prevJoinsLeft = PreviousJoinsLeft(logicalText, i);
+                    char nextChar = logicalText[nextIdx];
+                    int prevIdx = prevNonTrans[i];
+                    bool prevJoinsLeft = prevIdx >= 0 && joinTypes[prevIdx] is ArabicJoiningType.DualJoining or ArabicJoiningType.JoinCausing;
                     if (ArabicJoiningTable.TryGetLamAlefLigature(nextChar, prevJoinsLeft, out char ligature))
                     {
                         var ligSb = new StringBuilder();
                         ligSb.Append(ligature);
-                        // Preserve any diacritics that sat between Lam and Alef
-                        for (int d = i + 1; d < nextNonTransparent; d++)
+                        for (int d = i + 1; d < nextIdx; d++)
                             ligSb.Append(logicalText[d]);
 
                         string visual = ligSb.ToString();
                         sb.Append(visual);
-                        glyphs.Add(new ShapedGlyph(visual, i, (nextNonTransparent - i) + 1, IsLigature: true));
-                        i = nextNonTransparent;
+                        glyphs.Add(new ShapedGlyph(visual, i, (nextIdx - i) + 1, IsLigature: true));
+                        i = nextIdx;
                         continue;
                     }
                 }
@@ -83,11 +116,17 @@ public static class ArabicShaper
 
             if (ArabicJoiningTable.TryGetForms(current, out var forms))
             {
-                var jt = ArabicJoiningTable.GetJoiningType(current);
+                var jt = joinTypes[i];
+                int prevIdx = prevNonTrans[i];
+                int nextIdx = nextNonTrans[i];
+
                 bool joinRight = (jt is ArabicJoiningType.DualJoining or ArabicJoiningType.RightJoining) &&
-                                 PreviousJoinsLeft(logicalText, i);
+                                 prevIdx >= 0 &&
+                                 joinTypes[prevIdx] is ArabicJoiningType.DualJoining or ArabicJoiningType.JoinCausing;
+
                 bool joinLeft = (jt == ArabicJoiningType.DualJoining) &&
-                                NextJoinsRight(logicalText, i);
+                                nextIdx >= 0 &&
+                                joinTypes[nextIdx] is ArabicJoiningType.DualJoining or ArabicJoiningType.RightJoining or ArabicJoiningType.JoinCausing;
 
                 char shaped = (joinRight, joinLeft) switch
                 {
@@ -108,41 +147,5 @@ public static class ArabicShaper
         }
 
         return new ShapedArabicResult(logicalText, sb.ToString(), glyphs);
-    }
-
-    private static int FindPreviousNonTransparent(string text, int index)
-    {
-        for (int i = index - 1; i >= 0; i--)
-        {
-            if (ArabicJoiningTable.GetJoiningType(text[i]) != ArabicJoiningType.Transparent)
-                return i;
-        }
-        return -1;
-    }
-
-    private static int FindNextNonTransparent(string text, int startIndex)
-    {
-        for (int i = startIndex; i < text.Length; i++)
-        {
-            if (ArabicJoiningTable.GetJoiningType(text[i]) != ArabicJoiningType.Transparent)
-                return i;
-        }
-        return -1;
-    }
-
-    private static bool PreviousJoinsLeft(string text, int index)
-    {
-        int prev = FindPreviousNonTransparent(text, index);
-        if (prev < 0) return false;
-        var jt = ArabicJoiningTable.GetJoiningType(text[prev]);
-        return jt is ArabicJoiningType.DualJoining or ArabicJoiningType.JoinCausing;
-    }
-
-    private static bool NextJoinsRight(string text, int index)
-    {
-        int next = FindNextNonTransparent(text, index + 1);
-        if (next < 0) return false;
-        var jt = ArabicJoiningTable.GetJoiningType(text[next]);
-        return jt is ArabicJoiningType.DualJoining or ArabicJoiningType.RightJoining or ArabicJoiningType.JoinCausing;
     }
 }

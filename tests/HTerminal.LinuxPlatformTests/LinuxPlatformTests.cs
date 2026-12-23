@@ -184,6 +184,41 @@ public sealed class LinuxDistroAndShellTests
             Id = "linux-sigint-test",
             Name = "Linux SIGINT Test",
             CommandLine = "/bin/sh",
+            Arguments = "-i",
+            WorkingDirectory = "/tmp"
+        };
+
+        using var session = new TerminalSession(profile, 80, 24);
+        await Task.Delay(250);
+        await session.SendTextAsync("sleep 30\r");
+        await Task.Delay(250);
+        session.SendSignal(PtySignal.Interrupt);
+        await Task.Delay(250);
+        await session.SendTextAsync("echo SIGINT-OK\r");
+
+        long deadline = Environment.TickCount64 + 4000;
+        string output = string.Empty;
+        while (Environment.TickCount64 < deadline)
+        {
+            output = session.ReadState(s => s.ActiveBuffer.DumpAllLogicalText());
+            if (output.Contains("SIGINT-OK", StringComparison.Ordinal))
+                break;
+            await Task.Delay(50);
+        }
+
+        Assert.Contains("SIGINT-OK", output);
+    }
+
+    [LinuxOnlyFact]
+    public async Task LinuxPty_SupportsTerminateSignal_OnBlockingCommand()
+    {
+        LinuxPlatformBootstrapper.Initialize();
+
+        var profile = new TerminalProfile
+        {
+            Id = "linux-sigterm-test",
+            Name = "Linux SIGTERM Test",
+            CommandLine = "/bin/sh",
             Arguments = "-c \"sleep 30\"",
             WorkingDirectory = "/tmp"
         };

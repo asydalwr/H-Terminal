@@ -40,6 +40,9 @@ public static class ArabicJoiningTable
         ['\u0688'] = (ArabicJoiningType.RightJoining, new('\uFB88', '\uFB89', '\uFB88', '\uFB89')), // ڈ
         ['\u0691'] = (ArabicJoiningType.RightJoining, new('\uFB8C', '\uFB8D', '\uFB8C', '\uFB8D')), // ڑ
         ['\u0698'] = (ArabicJoiningType.RightJoining, new('\uFB8A', '\uFB8B', '\uFB8A', '\uFB8B')), // ژ
+        ['\u06BA'] = (ArabicJoiningType.RightJoining, new('\uFB9E', '\uFB9F', '\uFB9E', '\uFB9F')), // ں
+        ['\u06C0'] = (ArabicJoiningType.RightJoining, new('\uFBA4', '\uFBA5', '\uFBA4', '\uFBA5')), // ۀ
+        ['\u06C3'] = (ArabicJoiningType.RightJoining, new('\u06C3', '\u06C3', '\u06C3', '\u06C3')), // ۃ
         ['\u06C6'] = (ArabicJoiningType.RightJoining, new('\uFBD9', '\uFBDA', '\uFBD9', '\uFBDA')), // ۆ
         ['\u06D2'] = (ArabicJoiningType.RightJoining, new('\uFBAE', '\uFBAF', '\uFBAE', '\uFBAF')), // ے
         ['\u06D5'] = (ArabicJoiningType.RightJoining, new('\u06D5', '\u06D5', '\u06D5', '\u06D5')), // ە
@@ -73,6 +76,7 @@ public static class ArabicJoiningTable
         ['\u064A'] = (ArabicJoiningType.DualJoining,  new('\uFEF1', '\uFEF2', '\uFEF3', '\uFEF4')), // ي
 
         // Persian / Urdu / Maghrebi / Kurdish Extended Dual-Joining Letters
+        ['\u0679'] = (ArabicJoiningType.DualJoining,  new('\uFB66', '\uFB67', '\uFB68', '\uFB69')), // ٹ
         ['\u067E'] = (ArabicJoiningType.DualJoining,  new('\uFB56', '\uFB57', '\uFB58', '\uFB59')), // پ
         ['\u0686'] = (ArabicJoiningType.DualJoining,  new('\uFB7A', '\uFB7B', '\uFB7C', '\uFB7D')), // چ
         ['\u06A4'] = (ArabicJoiningType.DualJoining,  new('\uFB6A', '\uFB6B', '\uFB6C', '\uFB6D')), // ڤ
@@ -80,11 +84,17 @@ public static class ArabicJoiningTable
         ['\u06A9'] = (ArabicJoiningType.DualJoining,  new('\uFB8E', '\uFB8F', '\uFB90', '\uFB91')), // ک
         ['\u06AD'] = (ArabicJoiningType.DualJoining,  new('\uFBD3', '\uFBD4', '\uFBD5', '\uFBD6')), // ڭ
         ['\u06AF'] = (ArabicJoiningType.DualJoining,  new('\uFB92', '\uFB93', '\uFB94', '\uFB95')), // گ
+        ['\u06B5'] = (ArabicJoiningType.DualJoining,  new('\u06B5', '\u06B5', '\u06B5', '\u06B5')), // ڵ
+        ['\u06BB'] = (ArabicJoiningType.DualJoining,  new('\uFBA0', '\uFBA1', '\uFBA2', '\uFBA3')), // ڻ
         ['\u06BE'] = (ArabicJoiningType.DualJoining,  new('\uFBAA', '\uFBAB', '\uFBAC', '\uFBAD')), // ھ
         ['\u06C1'] = (ArabicJoiningType.DualJoining,  new('\uFBA6', '\uFBA7', '\uFBA8', '\uFBA9')), // ہ
         ['\u06CC'] = (ArabicJoiningType.DualJoining,  new('\uFBFC', '\uFBFD', '\uFBFE', '\uFBFF')), // ی
+        ['\u06CE'] = (ArabicJoiningType.DualJoining,  new('\u06CE', '\u06CE', '\u06CE', '\u06CE')), // ێ
+        ['\u06D0'] = (ArabicJoiningType.DualJoining,  new('\uFBE4', '\uFBE5', '\uFBE6', '\uFBE7')), // ې
     };
 
+    // Unicode Presentation Forms-B only defines single-codepoint Lam-Alef ligatures for these four Alef forms.
+    // U+0671 (Alef Wasla) relies on OpenType/HarfBuzz shaping and has no standalone presentation codepoint.
     private static readonly Dictionary<char, (char Isolated, char Final)> LamAlefLigatures = new()
     {
         ['\u0622'] = ('\uFEF5', '\uFEF6'), // لآ

@@ -1,0 +1,40 @@
+# made by 100x verify mutate
+# command: dotnet test tests/HTerminal.LinuxPlatformTests/HTerminal.LinuxPlatformTests.csproj -c Release
+# defect: src/HTerminal.Platform.Linux/Native/hterminal_pty_helper.c:45 edit: Skip setsid() session creation in PTY helper
+# exit: 1
+# digest: d0d1a59109f17236
+FAIL  linux-pty-helper. a planted defect made the check fail at src/HTerminal.Platform.Linux/Native/hterminal_pty_helper.c:45: edit: Skip setsid() session creation in PTY helper (exit 1)
+Determining projects to restore...
+  All projects are up-to-date for restore.
+  HTerminal.Core -> <project>/src/HTerminal.Core/bin/Release/net8.0/HTerminal.Core.dll
+  HTerminal.Arabic -> <project>/src/HTerminal.Arabic/bin/Release/net8.0/HTerminal.Arabic.dll
+  HTerminal.Diagnostics -> <project>/src/HTerminal.Diagnostics/bin/Release/net8.0/HTerminal.Diagnostics.dll
+  HTerminal.Platform.Linux -> <project>/src/HTerminal.Platform.Linux/bin/Release/net8.0/HTerminal.Platform.Linux.dll
+  HTerminal.Engine -> <project>/src/HTerminal.Engine/bin/Release/net8.0/HTerminal.Engine.dll
+  HTerminal.LinuxPlatformTests -> <project>/tests/HTerminal.LinuxPlatformTests/bin/Release/net8.0/HTerminal.LinuxPlatformTests.dll
+Test run for <project>/tests/HTerminal.LinuxPlatformTests/bin/Release/net8.0/HTerminal.LinuxPlatformTests.dll (.NETCoreApp,Version=v8.0)
+VSTest version 18.0.2 (x64)
+
+Starting test execution, please wait...
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:08.68]     HTerminal.LinuxPlatformTests.LinuxDistroAndShellTests.LinuxPty_ExecutesRealShellWithArabicUtf8AndResize [FAIL]
+  Failed HTerminal.LinuxPlatformTests.LinuxDistroAndShellTests.LinuxPty_ExecutesRealShellWithArabicUtf8AndResize [8 s]
+  Error Message:
+   Assert.Contains() Failure: Sub-string not found
+String:    "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n"
+Not found: "H-TERM-LINUX-OK"
+  Stack Trace:
+     at HTerminal.LinuxPlatformTests.LinuxDistroAndShellTests.LinuxPty_ExecutesRealShellWithArabicUtf8AndResize() in <project>/tests/HTerminal.LinuxPlatformTests/LinuxPlatformTests.cs:line 173
+--- End of stack trace from previous location ---
+[xUnit.net 00:00:13.46]     HTerminal.LinuxPlatformTests.LinuxDistroAndShellTests.LinuxPty_SupportsInterruptSignal_OnInteractiveShell [FAIL]
+  Failed HTerminal.LinuxPlatformTests.LinuxDistroAndShellTests.LinuxPty_SupportsInterruptSignal_OnInteractiveShell [4 s]
+  Error Message:
+   Assert.Contains() Failure: Sub-string not found
+String:    "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n"
+Not found: "SIGINT-OK"
+  Stack Trace:
+     at HTerminal.LinuxPlatformTests.LinuxDistroAndShellTests.LinuxPty_SupportsInterruptSignal_OnInteractiveShell() in <project>/tests/HTerminal.LinuxPlatformTests/LinuxPlatformTests.cs:line 209
+--- End of stack trace from previous location ---
+
+Failed!  - Failed:     2, Passed:    21, Skipped:     0, Total:    23, Duration: 13 s - HTerminal.LinuxPlatformTests.dll (net8.0)
+VSTEST_ARTIFACTS_DIRECTORY environment variable was not found, falling back to a user-private temporary directory. This is most likely caused by an outdated Microsoft.NET.Test.Sdk package reference in the test project.

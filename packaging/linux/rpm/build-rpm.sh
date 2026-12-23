@@ -21,6 +21,7 @@ cp "$REPO_ROOT/LICENSE" "$REPO_ROOT/COPYRIGHT.md" "$REPO_ROOT/THIRD_PARTY_NOTICE
 rpmbuild -bb \
   --target "$RPM_ARCH" \
   --define "_topdir $TOPDIR" \
+  --define "_builddir $TOPDIR/BUILD" \
   --define "_version $VERSION" \
   --define "_publish_dir $PUBLISH_DIR" \
   --define "_repo_root $REPO_ROOT" \

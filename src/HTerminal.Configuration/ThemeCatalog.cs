@@ -11,6 +11,21 @@ public static class ThemeCatalog
     [
         new TerminalTheme
         {
+            Id = "oled-dark",
+            Name = "H-Terminal OLED Dark (v2.0)",
+            IsDark = true,
+            BackgroundHex = "#060A13",
+            SurfaceHex = "#131C31",
+            ChromeHex = "#0A0F1C",
+            ForegroundHex = "#F8FAFC",
+            MutedForegroundHex = "#94A3B8",
+            AccentHex = "#38BDF8",
+            BorderHex = "#1E293B",
+            CursorHex = "#22D3EE",
+            SelectionHex = "#1E3A5F"
+        },
+        new TerminalTheme
+        {
             Id = "dark-fluent",
             Name = "H-Terminal Dark (Fluent)",
             IsDark = true,
@@ -46,7 +61,7 @@ public static class ThemeCatalog
             IsDark = false,
             BackgroundHex = "#F8FAFC",
             SurfaceHex = "#FFFFFF",
-            ChromeHex = "#EEF2F6",
+            ChromeHex = "#E2E8F0",
             ForegroundHex = "#0F172A",
             MutedForegroundHex = "#475569",
             AccentHex = "#2563EB",
@@ -81,10 +96,10 @@ public static class ThemeCatalog
     public static TerminalTheme ResolveTheme(AppSettings settings, string? themeId = null)
     {
         string targetId = string.IsNullOrWhiteSpace(themeId) ? settings.ActiveThemeId : themeId;
-        var custom = settings.CustomThemes.FirstOrDefault(t => string.Equals(t.Id, targetId, StringComparison.OrdinalIgnoreCase));
-        if (custom is not null) return custom;
+        var custom = settings.CustomThemes?.FirstOrDefault(t => t is not null && string.Equals(t.Id, targetId, StringComparison.OrdinalIgnoreCase));
+        if (custom is not null) return custom.Clone();
 
         var builtIn = BuiltInThemes.FirstOrDefault(t => string.Equals(t.Id, targetId, StringComparison.OrdinalIgnoreCase));
-        return builtIn ?? BuiltInThemes[0];
+        return (builtIn ?? BuiltInThemes[0]).Clone();
     }
 }

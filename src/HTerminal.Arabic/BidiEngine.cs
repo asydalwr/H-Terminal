@@ -55,7 +55,9 @@ public static class BidiEngine
         ['['] = ']', [']'] = '[',
         ['{'] = '}', ['}'] = '{',
         ['<'] = '>', ['>'] = '<',
-        ['«'] = '»', ['»'] = '«'
+        ['«'] = '»', ['»'] = '«',
+        ['‹'] = '›', ['›'] = '‹',
+        ['\uFD3E'] = '\uFD3F', ['\uFD3F'] = '\uFD3E'
     };
 
     private static readonly Dictionary<char, char> OpenToCloseBracket = new()
@@ -64,7 +66,9 @@ public static class BidiEngine
         ['['] = ']',
         ['{'] = '}',
         ['<'] = '>',
-        ['«'] = '»'
+        ['«'] = '»',
+        ['‹'] = '›',
+        ['\uFD3E'] = '\uFD3F'
     };
 
     private static readonly Dictionary<char, char> CloseToOpenBracket = new()
@@ -73,7 +77,9 @@ public static class BidiEngine
         [']'] = '[',
         ['}'] = '{',
         ['>'] = '<',
-        ['»'] = '«'
+        ['»'] = '«',
+        ['›'] = '‹',
+        ['\uFD3F'] = '\uFD3E'
     };
 
     public static TextDirection DetectParagraphDirection(ReadOnlySpan<char> text)
@@ -155,14 +161,42 @@ public static class BidiEngine
                 types[i] = types[i - 1];
         }
 
-        // W5: ET adjacent to EN becomes EN
+        // W5: Contiguous ET runs adjacent to EN become EN
+        int w5i = 0;
+        while (w5i < n)
+        {
+            if (types[w5i] != BidiClass.ET)
+            {
+                w5i++;
+                continue;
+            }
+            int runStart = w5i;
+            while (w5i < n && types[w5i] == BidiClass.ET)
+                w5i++;
+            bool touchesEn = (runStart > 0 && types[runStart - 1] == BidiClass.EN) ||
+                             (w5i < n && types[w5i] == BidiClass.EN);
+            if (touchesEn)
+            {
+                for (int k = runStart; k < w5i; k++)
+                    types[k] = BidiClass.EN;
+            }
+        }
+
+        // W6: Remaining separators/terminators become ON
         for (int i = 0; i < n; i++)
         {
-            if (types[i] == BidiClass.ET)
-            {
-                bool nearEn = (i > 0 && types[i - 1] == BidiClass.EN) || (i + 1 < n && types[i + 1] == BidiClass.EN);
-                if (nearEn) types[i] = BidiClass.EN;
-            }
+            if (types[i] is BidiClass.ES or BidiClass.ET or BidiClass.CS)
+                types[i] = BidiClass.ON;
+        }
+
+        // W7: EN preceded by strong L becomes L
+        lastStrong = embeddingDir;
+        for (int i = 0; i < n; i++)
+        {
+            if (types[i] is BidiClass.L or BidiClass.R)
+                lastStrong = types[i];
+            else if (types[i] == BidiClass.EN && lastStrong == BidiClass.L)
+                types[i] = BidiClass.L;
         }
 
         // N0: UAX #9 Paired Bracket Algorithm (prevents mismatched mirroring like "Hello (مرحبا) العالم")
@@ -287,8 +321,9 @@ public static class BidiEngine
             char c = text[i];
             if (OpenToCloseBracket.ContainsKey(c))
             {
-                if (stack.Count < 63)
-                    stack.Push((c, i));
+                if (stack.Count >= 63)
+                    break; // UAX #9 BD16: stop processing bracket pairs when stack exceeds 63
+                stack.Push((c, i));
             }
             else if (CloseToOpenBracket.TryGetValue(c, out char expectedOpen))
             {
@@ -432,11 +467,16 @@ public static class BidiEngine
             var token = text.AsSpan(innerStart, innerEnd - innerStart);
             bool isDrivePath = char.IsAsciiLetter(token[0]) && token[1] == ':' && (token[2] == '\\' || token[2] == '/');
             bool isUncPath = token.StartsWith(@"\\", StringComparison.Ordinal);
-            bool isUnixPath = token[0] == '/' && token.Slice(1).IndexOf('/') >= 0;
+            bool isUnixPath = token[0] == '/' && token.Length >= 2 && (token.Slice(1).IndexOf('/') >= 0 || char.IsAsciiLetterOrDigit(token[1]));
             bool isUrl = token.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
                          token.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ||
                          token.StartsWith("ftp://", StringComparison.OrdinalIgnoreCase) ||
-                         token.StartsWith("file://", StringComparison.OrdinalIgnoreCase);
+                         token.StartsWith("file://", StringComparison.OrdinalIgnoreCase) ||
+                         token.StartsWith("ssh://", StringComparison.OrdinalIgnoreCase) ||
+                         token.StartsWith("git://", StringComparison.OrdinalIgnoreCase) ||
+                         token.StartsWith("ws://", StringComparison.OrdinalIgnoreCase) ||
+                         token.StartsWith("wss://", StringComparison.OrdinalIgnoreCase) ||
+                         token.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase);
 
             if (isDrivePath || isUncPath || isUnixPath || isUrl)
             {
@@ -454,20 +494,28 @@ public static class BidiEngine
     private static BidiClass EffectiveStrong(BidiClass cls) => cls switch
     {
         BidiClass.L => BidiClass.L,
-        BidiClass.R or BidiClass.AL or BidiClass.AN => BidiClass.R,
-        BidiClass.EN => BidiClass.L,
+        // UAX #9 N1/N0: both EN and AN are treated as R when resolving neutrals.
+        BidiClass.R or BidiClass.AL or BidiClass.AN or BidiClass.EN => BidiClass.R,
         _ => BidiClass.L
     };
 
     public static BidiClass Classify(char c)
     {
+        if (c == '\u200E') return BidiClass.L;  // LRM
+        if (c == '\u200F') return BidiClass.R;  // RLM
+        if (c == '\u061C') return BidiClass.AL; // ALM
         if (ArabicUnicode.IsArabicDiacritic(c) || ArabicUnicode.IsCombiningMark(c))
             return BidiClass.NSM;
-        if (ArabicUnicode.IsArabicLetter(c) || c == '\u0640')
+        if (ArabicUnicode.IsArabicLetter(c) || c == '\u0640' ||
+            (c >= '\uFB50' && c <= '\uFDFF') ||
+            (c >= '\uFE70' && c <= '\uFEFF'))
             return BidiClass.AL;
         if (ArabicUnicode.IsArabicIndicDigit(c))
             return BidiClass.AN;
-        if (c >= '\u0590' && c <= '\u05FF')
+        if ((c >= '\u0590' && c <= '\u05FF') || // Hebrew
+            (c >= '\u0700' && c <= '\u074F') || // Syriac
+            (c >= '\u0780' && c <= '\u07BF') || // Thaana
+            (c >= '\u07C0' && c <= '\u07FF'))   // NKo
             return BidiClass.R;
         if (c >= '0' && c <= '9')
             return BidiClass.EN;

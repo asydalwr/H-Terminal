@@ -137,4 +137,64 @@ public sealed class ArabicEngineTests
         Assert.Equal(TextDirection.RightToLeft, bidi.BaseDirection);
         Assert.Contains(bidi.VisualRuns, r => !r.IsRightToLeft && r.LogicalSlice.Contains(@"C:\Users\Hayder\Desktop"));
     }
+
+    [Fact]
+    public void BidiEngine_KeepsUnixPathsAndSshUrlsIntactInArabicLines()
+    {
+        string line = "الاتصال: ssh://user@host.example/path و /home/user/مجلد";
+        var bidi = BidiEngine.ResolveLayout(line);
+        Assert.Equal(TextDirection.RightToLeft, bidi.BaseDirection);
+        Assert.Contains(bidi.VisualRuns, r => !r.IsRightToLeft && r.LogicalSlice.Contains("ssh://user@host.example/path"));
+        Assert.Contains(bidi.VisualRuns, r => !r.IsRightToLeft && r.LogicalSlice.Contains("/home/user/"));
+    }
+
+    [Fact]
+    public void BidiEngine_HandlesContiguousEtRunsInPriceAndLrmRlmMarks()
+    {
+        string price = "السعر: $$100";
+        var priceBidi = BidiEngine.ResolveLayout(price);
+        Assert.Equal(TextDirection.RightToLeft, priceBidi.BaseDirection);
+        Assert.Contains(priceBidi.VisualRuns, r => r.LogicalSlice.Contains("100"));
+
+        string marked = "\u200EHello\u200F مرحبا \u061Cعالم";
+        var markedBidi = BidiEngine.ResolveLayout(marked);
+        Assert.Equal(marked.Length, markedBidi.VisualToLogicalMap.Length);
+        Assert.Equal(marked.Length, markedBidi.LogicalToVisualMap.Length);
+    }
+
+    [Fact]
+    public void BidiEngine_DetectsHebrewAndOrnateParenthesesMirroring()
+    {
+        string hebrew = "שלום עולם 123";
+        var hebrewBidi = BidiEngine.ResolveLayout(hebrew);
+        Assert.Equal(TextDirection.RightToLeft, hebrewBidi.BaseDirection);
+        Assert.True(ArabicUnicode.ContainsRtlOrBidiTrigger(hebrew));
+
+        string ornate = "﴿الآية﴾ و ‹نص›";
+        var ornateBidi = BidiEngine.ResolveLayout(ornate);
+        Assert.Equal(TextDirection.RightToLeft, ornateBidi.BaseDirection);
+        Assert.Equal(ornate.Length, ornateBidi.VisualToLogicalMap.Length);
+    }
+
+    [Fact]
+    public void ArabicShaper_SupportsAdditionalUrduAndPersianLetters()
+    {
+        // ٹ (U+0679), ں (U+06BA), ڻ (U+06BB), ۀ (U+06C0), ې (U+06D0)
+        var shaped = ArabicShaper.Shape("ٹںڻۀې");
+        Assert.Equal("ٹںڻۀې", shaped.LogicalText);
+        Assert.Equal('\uFB68', shaped.ShapedText[0]); // ٹ initial
+        Assert.Equal('\uFB9F', shaped.ShapedText[1]); // ں final (stops joining left)
+        Assert.Equal('\uFBA2', shaped.ShapedText[2]); // ڻ initial
+        Assert.Equal('\uFBA5', shaped.ShapedText[3]); // ۀ final (stops joining left)
+        Assert.Equal('\uFBE4', shaped.ShapedText[4]); // ې isolated
+    }
+
+    [Fact]
+    public void ArabicUnicode_RecognizesExtendedBAndPresentationForms()
+    {
+        Assert.True(ArabicUnicode.ContainsArabic("\uFEFB")); // Lam-Alef presentation form
+        Assert.True(ArabicUnicode.ContainsArabic("\u0870")); // Arabic Extended-B
+        Assert.True(ArabicUnicode.ContainsRtlOrBidiTrigger("\u200Fabc")); // RLM
+        Assert.True(ArabicUnicode.ContainsRtlOrBidiTrigger("\u061Cabc")); // ALM
+    }
 }

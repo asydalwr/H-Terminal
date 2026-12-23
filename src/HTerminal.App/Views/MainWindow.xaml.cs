@@ -37,17 +37,30 @@ public partial class MainWindow : Window, IPluginContext
     private TabItemModel? _draggedTab;
 
     private readonly List<(string Label, Action Execute)> _paletteCommands = [];
+    private readonly bool _isSecondaryWindow;
 
-    public MainWindow()
+    public MainWindow() : this(isSecondaryWindow: false) { }
+
+    public MainWindow(bool isSecondaryWindow)
     {
+        _isSecondaryWindow = isSecondaryWindow;
         InitializeComponent();
         LoadBrandAssetsSafe();
         _settings = _settingsService.Load();
         _profiles = _profileService.BuildEffectiveProfiles(_settings);
-        _pluginManager.LoadBuiltInAndLocalPlugins(this);
+        _pluginManager.LoadBuiltInAndLocalPlugins(this, trustedSha256Hashes: _settings.TrustedPluginHashes);
 
         BuildPaletteCommands();
         Loaded += MainWindow_Loaded;
+        StateChanged += (_, _) =>
+        {
+            if (MaxRestoreIcon is not null)
+            {
+                MaxRestoreIcon.Data = WindowState == WindowState.Maximized
+                    ? Geometry.Parse("M7,5 L19,5 L19,17 M5,8 L16,8 L16,19 L5,19 Z")
+                    : Geometry.Parse("M5,5 L19,5 L19,19 L5,19 Z");
+            }
+        };
     }
 
     private void LoadBrandAssetsSafe()
@@ -70,29 +83,36 @@ public partial class MainWindow : Window, IPluginContext
         UpdateOsStatus();
 
         bool restored = false;
-        if (_settings.RestoreSessionsOnStartup)
+        if (_settings.RestoreSessionsOnStartup && !_isSecondaryWindow)
         {
             var snap = _sessionRestoreService.Load();
             if (snap is not null && snap.Tabs.Count > 0)
             {
                 foreach (var saved in snap.Tabs)
                 {
-                    if (saved.RootPane is not null)
+                    try
                     {
-                        var root = PaneNode.CreateFromSavedState(
-                            saved.RootPane,
-                            id => _profiles.FirstOrDefault(p => string.Equals(p.Id, id, StringComparison.OrdinalIgnoreCase))
-                                  ?? _profileService.GetDefaultProfile(_settings),
-                            _settings,
-                            OnViewportFocused,
-                            OnCommandSubmitted);
-                        OpenTabFromRoot(root, string.IsNullOrWhiteSpace(saved.Title) ? "H-Terminal" : saved.Title);
+                        if (saved.RootPane is not null)
+                        {
+                            var root = PaneNode.CreateFromSavedState(
+                                saved.RootPane,
+                                id => _profiles.FirstOrDefault(p => string.Equals(p.Id, id, StringComparison.OrdinalIgnoreCase))
+                                      ?? _profileService.GetDefaultProfile(_settings),
+                                _settings,
+                                OnViewportFocused,
+                                OnCommandSubmitted);
+                            OpenTabFromRoot(root, string.IsNullOrWhiteSpace(saved.Title) ? "H-Terminal" : saved.Title);
+                        }
+                        else
+                        {
+                            var profile = _profiles.FirstOrDefault(p => string.Equals(p.Id, saved.ProfileId, StringComparison.OrdinalIgnoreCase))
+                                          ?? _profileService.GetDefaultProfile(_settings);
+                            OpenNewTab(profile, saved.Title, saved.WorkingDirectory);
+                        }
                     }
-                    else
+                    catch (Exception ex)
                     {
-                        var profile = _profiles.FirstOrDefault(p => string.Equals(p.Id, saved.ProfileId, StringComparison.OrdinalIgnoreCase))
-                                      ?? _profileService.GetDefaultProfile(_settings);
-                        OpenNewTab(profile, saved.Title, saved.WorkingDirectory);
+                        StructuredLogger.Default.LogWarning("SessionRestore", ex.Message);
                     }
                 }
                 if (snap.ActiveTabIndex >= 0 && snap.ActiveTabIndex < _tabs.Count)
@@ -222,8 +242,11 @@ public partial class MainWindow : Window, IPluginContext
         {
             leaf.Viewport.StatusInfoChanged += (_, gridText) =>
             {
-                if (ReferenceEquals(_activeTab, tab) && ReferenceEquals(tab.ActivePane, leaf))
-                    StatusGridText.Text = gridText;
+                Dispatcher.BeginInvoke(() =>
+                {
+                    if (ReferenceEquals(_activeTab, tab) && ReferenceEquals(tab.ActivePane, leaf))
+                        StatusGridText.Text = gridText;
+                });
             };
         }
     }
@@ -558,7 +581,7 @@ public partial class MainWindow : Window, IPluginContext
         foreach (var pluginCmd in _pluginManager.Commands)
         {
             var cmd = pluginCmd;
-            _paletteCommands.Add(($"\u2699 إضافة: {cmd.DisplayName}", () => cmd.Execute(this)));
+            _paletteCommands.Add((cmd.DisplayName, () => cmd.Execute(this)));
         }
     }
 
@@ -784,6 +807,14 @@ public partial class MainWindow : Window, IPluginContext
         string cmd = QuickCommandInput.Text;
         if (string.IsNullOrWhiteSpace(cmd) || _activeTab?.ActivePane.Session is null) return;
 
+        var warning = SecurityGuard.EvaluatePaste(cmd, _settings);
+        if (warning.RequiresConfirmation && !string.IsNullOrEmpty(warning.WarningMessage))
+        {
+            var result = MessageBox.Show(this, warning.WarningMessage, "تحذير أمان", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            if (result != MessageBoxResult.Yes)
+                return;
+        }
+
         string profId = _activeTab.ActivePane.Profile?.Id ?? "default";
         _historyService.RecordCommand(cmd, profId);
         QuickCommandInput.Clear();
@@ -813,17 +844,21 @@ public partial class MainWindow : Window, IPluginContext
         var dlg = new SaveFileDialog
         {
             Title = "تصدير مخرجات الطرفية",
-            Filter = "Text File (*.txt)|*.txt|HTML Document (*.html)|*.html",
+            Filter = "Text File (*.txt)|*.txt|Markdown (*.md)|*.md|HTML Document (*.html)|*.html",
             FileName = $"HTerminal-{DateTime.Now:yyyyMMdd-HHmmss}"
         };
 
-        if (dlg.ShowDialog() == true)
+        if (dlg.ShowDialog(this) == true)
         {
             string dump = _activeTab.ActivePane.Viewport.ExportAllLogicalText();
             if (dlg.FileName.EndsWith(".html", StringComparison.OrdinalIgnoreCase))
             {
                 var theme = ThemeCatalog.ResolveTheme(_settings);
                 ExportService.ExportAsHtml(dump, _activeTab.Title, theme.BackgroundHex, theme.ForegroundHex, dlg.FileName);
+            }
+            else if (dlg.FileName.EndsWith(".md", StringComparison.OrdinalIgnoreCase))
+            {
+                ExportService.ExportAsMarkdown(dump, _activeTab.Title, dlg.FileName);
             }
             else
             {
@@ -839,7 +874,7 @@ public partial class MainWindow : Window, IPluginContext
 
     private void OpenAdditionalWindow()
     {
-        var win = new MainWindow();
+        var win = new MainWindow(isSecondaryWindow: true);
         win.Show();
     }
 
@@ -1016,7 +1051,7 @@ public partial class MainWindow : Window, IPluginContext
 
     private void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
-        if (_settings.RestoreSessionsOnStartup)
+        if (_settings.RestoreSessionsOnStartup && !_isSecondaryWindow)
         {
             var snap = new SavedSessionSnapshot
             {
