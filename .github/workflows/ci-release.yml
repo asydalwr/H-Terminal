@@ -147,3 +147,56 @@ jobs:
         with:
           name: h-terminal-linux-rpm
           path: release/linux/rpm/
+
+  publish-release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [ windows-build-and-test, linux-x64-test-deb-appimage, linux-arm64-build ]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Download Windows Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: h-terminal-windows
+          path: release-staging/windows
+
+      - name: Download Linux x64 Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: h-terminal-linux-x64
+          path: release-staging/linux-x64
+
+      - name: Download Linux ARM64 Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: h-terminal-linux-arm64
+          path: release-staging/linux-arm64
+
+      - name: Stage Versioned Release Assets
+        run: |
+          mkdir -p release-assets
+          TAG="${GITHUB_REF_NAME}"
+          if [ -f release-staging/windows/H-Terminal-Setup-x64.exe ]; then
+            cp release-staging/windows/H-Terminal-Setup-x64.exe "release-assets/H-Terminal-Setup-${TAG}-x64.exe"
+          fi
+          if [ -f release-staging/windows/H-Terminal-win-x64-Portable.zip ]; then
+            cp release-staging/windows/H-Terminal-win-x64-Portable.zip "release-assets/H-Terminal-win-x64-Portable-${TAG}.zip"
+          fi
+          if [ -f release-staging/windows/H-Terminal-win-arm64-Portable.zip ]; then
+            cp release-staging/windows/H-Terminal-win-arm64-Portable.zip "release-assets/H-Terminal-win-arm64-Portable-${TAG}.zip"
+          fi
+          if [ -f release-staging/windows/SHA256SUMS.txt ]; then
+            cp release-staging/windows/SHA256SUMS.txt release-assets/SHA256SUMS.txt
+          fi
+          find release-staging/linux-x64 release-staging/linux-arm64 -type f \( -name '*.deb' -o -name '*.AppImage' -o -name '*.tar.gz' \) -exec cp {} release-assets/ \;
+          ls -lh release-assets/
+
+      - name: Create GitHub Release and Upload Assets
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          name: "H-Terminal ${{ github.ref_name }} (Windows & Linux)"
+          files: release-assets/*
+
