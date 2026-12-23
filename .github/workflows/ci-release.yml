@@ -60,7 +60,7 @@ jobs:
       - name: Install Native Shells, Arabic Fonts, and Packaging Tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y gcc zsh fish python3 fontconfig fonts-noto-core fonts-noto-color-emoji libx11-6 libice6 libsm6 libfuse2 dpkg-dev rpm xvfb
+          sudo apt-get install -y gcc zsh fish python3 fontconfig fonts-noto-core fonts-noto-color-emoji libx11-6 libice6 libsm6 libfuse2 desktop-file-utils dpkg-dev rpm xvfb
 
       - name: Restore & Test Cross-Platform + Real Linux POSIX PTY Suite
         run: |

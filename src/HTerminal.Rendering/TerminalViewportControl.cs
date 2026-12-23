@@ -402,7 +402,7 @@ public sealed class TerminalViewportControl : FrameworkElement
         _backgroundImage = null;
         if (string.IsNullOrWhiteSpace(path))
             return;
-        string expanded = AppPaths.ExpandPathVariables(path);
+        string expanded = HTerminal.Core.AppPaths.ExpandPathVariables(path);
         if (!SecurityGuard.IsSafeBackgroundImagePath(expanded))
             return;
 
@@ -725,7 +725,7 @@ public sealed class TerminalViewportControl : FrameworkElement
 
                 foreach (char ch in seg.VisualText)
                 {
-                    bool isAr = !_primarySupportsArabic && ArabicUnicode.ContainsArabic(ch);
+                    bool isAr = !_primarySupportsArabic && ArabicUnicode.ContainsArabic([ch]);
                     var segProps = CreateRunProps(line.Cells[srcCol], isAr);
                     if (activeProps is null)
                     {
