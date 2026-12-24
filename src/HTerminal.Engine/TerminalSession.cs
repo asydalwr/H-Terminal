@@ -1,16 +1,18 @@
 // Copyright © 2026 Hayder Fuad. All Rights Reserved.
 // Contact: +967776797221 | H-Terminal Cross-Platform Terminal Emulator
 
+using System.Threading.Channels;
 using HTerminal.Core;
 using HTerminal.Core.Abstractions;
 using HTerminal.Core.Models;
+using HTerminal.Diagnostics;
 
 namespace HTerminal.Engine;
 
 /// <summary>
 /// Live interactive cross-platform terminal session bridging ITerminalPtyProcess (Windows ConPTY or Linux POSIX PTY),
 /// streaming VT parser, and TerminalState.
-/// Uses strict lock ordering: events are never invoked while holding _stateLock.
+/// Uses strict lock ordering: events and PTY responses are always dispatched outside _stateLock.
 /// </summary>
 public sealed class TerminalSession : IDisposable
 {
@@ -19,6 +21,10 @@ public sealed class TerminalSession : IDisposable
     private readonly CancellationTokenSource _cts = new();
     private readonly object _stateLock = new();
     private readonly SemaphoreSlim _writeLock = new(1, 1);
+    private readonly Channel<byte[]> _responseQueue;
+    private readonly Task _readTask;
+    private readonly Task _responseTask;
+    private string _currentWorkingDirectory;
     private int _disposedFlag;
 
     public string SessionId { get; } = Guid.NewGuid().ToString("N");
@@ -29,7 +35,7 @@ public sealed class TerminalSession : IDisposable
     public bool IsPtyMode => _process.IsPtyMode;
     public bool HasExited => _process.HasExited;
     public int? ExitCode => _process.ExitCode;
-    public string CurrentWorkingDirectory { get; private set; }
+    public string CurrentWorkingDirectory => Volatile.Read(ref _currentWorkingDirectory);
 
     public event EventHandler? OutputUpdated;
     public event EventHandler<string>? TitleChanged;
@@ -44,14 +50,21 @@ public sealed class TerminalSession : IDisposable
         Func<PtyStartOptions, ITerminalPtyProcess>? ptyFactory = null)
     {
         Profile = profile ?? throw new ArgumentNullException(nameof(profile));
-        CurrentWorkingDirectory = AppPaths.ExpandPathVariables(profile.WorkingDirectory);
+        _currentWorkingDirectory = AppPaths.ExpandPathVariables(profile.WorkingDirectory);
         State = new TerminalState(columns, rows, scrollbackLines);
         _parser = new VtParser(State);
 
+        _responseQueue = Channel.CreateBounded<byte[]>(new BoundedChannelOptions(64)
+        {
+            FullMode = BoundedChannelFullMode.DropOldest,
+            SingleReader = true
+        });
+
+        // Never invoke async writes synchronously inside _stateLock; enqueue to bounded response channel.
         State.ResponseGenerated += (_, responseBytes) =>
         {
             if (Volatile.Read(ref _disposedFlag) == 0 && responseBytes.Length > 0)
-                _ = SendBytesAsync(responseBytes);
+                _responseQueue.Writer.TryWrite(responseBytes);
         };
 
         string fullCmd = string.IsNullOrWhiteSpace(profile.Arguments)
@@ -63,7 +76,7 @@ public sealed class TerminalSession : IDisposable
             CommandLine = fullCmd,
             Executable = profile.CommandLine,
             Arguments = profile.Arguments,
-            WorkingDirectory = CurrentWorkingDirectory,
+            WorkingDirectory = _currentWorkingDirectory,
             EnvironmentVariables = profile.EnvironmentVariables,
             Columns = (short)Math.Clamp(columns, 2, short.MaxValue),
             Rows = (short)Math.Clamp(rows, 2, short.MaxValue)
@@ -73,9 +86,14 @@ public sealed class TerminalSession : IDisposable
             ? ptyFactory(options)
             : PtyBackendRegistry.CreateProcess(options);
 
-        _process.Exited += (_, code) => SessionExited?.Invoke(this, code);
+        _process.Exited += (_, code) =>
+        {
+            try { SessionExited?.Invoke(this, code); }
+            catch (Exception ex) { StructuredLogger.Default.LogWarning("TerminalSession", $"SessionExited handler error: {ex.Message}"); }
+        };
 
-        _ = Task.Run(() => ReadLoopAsync(_cts.Token));
+        _responseTask = Task.Run(() => ResponseLoopAsync(_cts.Token));
+        _readTask = Task.Run(() => ReadLoopAsync(_cts.Token));
 
         if (!string.IsNullOrWhiteSpace(profile.StartupCommand))
         {
@@ -125,7 +143,11 @@ public sealed class TerminalSession : IDisposable
 
     public Task SendCtrlBreakAsync() => SendKeyAsync(TerminalKey.Break);
 
-    public void SendSignal(PtySignal signal) => _process.SendSignal(signal);
+    public void SendSignal(PtySignal signal)
+    {
+        if (Volatile.Read(ref _disposedFlag) == 0)
+            _process.SendSignal(signal);
+    }
 
     public Task SendPasteAsync(string text)
     {
@@ -152,19 +174,43 @@ public sealed class TerminalSession : IDisposable
             State.Resize(columns, rows);
         }
         _process.Resize((short)Math.Min(columns, short.MaxValue), (short)Math.Min(rows, short.MaxValue));
-        OutputUpdated?.Invoke(this, EventArgs.Empty);
+        SafeInvoke(() => OutputUpdated?.Invoke(this, EventArgs.Empty), nameof(OutputUpdated));
     }
 
     public void TerminateStuckProcess()
     {
-        _process.Terminate();
+        if (Volatile.Read(ref _disposedFlag) == 0)
+            _process.Terminate();
+    }
+
+    private async Task ResponseLoopAsync(CancellationToken ct)
+    {
+        try
+        {
+            await foreach (byte[] payload in _responseQueue.Reader.ReadAllAsync(ct).ConfigureAwait(false))
+            {
+                if (Volatile.Read(ref _disposedFlag) != 0 || _process.HasExited)
+                    break;
+                await SendBytesAsync(payload).ConfigureAwait(false);
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            StructuredLogger.Default.LogWarning("TerminalSession", $"ResponseLoop error: {ex.Message}");
+        }
     }
 
     private async Task ReadLoopAsync(CancellationToken ct)
     {
         byte[] buffer = new byte[32768];
-        string lastTitle = State.WindowTitle;
-        string? lastCwd = State.CurrentWorkingDirectory;
+        string lastTitle;
+        string? lastCwd;
+        lock (_stateLock)
+        {
+            lastTitle = State.WindowTitle;
+            lastCwd = State.CurrentWorkingDirectory;
+        }
 
         try
         {
@@ -172,7 +218,10 @@ public sealed class TerminalSession : IDisposable
             {
                 int bytesRead = await _process.OutputStream.ReadAsync(buffer, ct).ConfigureAwait(false);
                 if (bytesRead <= 0)
+                {
+                    SafeInvoke(() => OutputUpdated?.Invoke(this, EventArgs.Empty), nameof(OutputUpdated));
                     break;
+                }
 
                 string? pendingTitle = null;
                 string? pendingCwd = null;
@@ -192,33 +241,58 @@ public sealed class TerminalSession : IDisposable
                     }
                 }
 
-                // Invoke UI/external events strictly outside _stateLock to prevent deadlocks
+                // Invoke UI/external events strictly outside _stateLock to prevent deadlocks.
                 if (pendingTitle is not null)
-                    TitleChanged?.Invoke(this, pendingTitle);
+                    SafeInvoke(() => TitleChanged?.Invoke(this, pendingTitle), nameof(TitleChanged));
                 if (pendingCwd is not null)
                 {
-                    CurrentWorkingDirectory = pendingCwd;
-                    WorkingDirectoryChanged?.Invoke(this, pendingCwd);
+                    Volatile.Write(ref _currentWorkingDirectory, pendingCwd);
+                    SafeInvoke(() => WorkingDirectoryChanged?.Invoke(this, pendingCwd), nameof(WorkingDirectoryChanged));
                 }
 
-                OutputUpdated?.Invoke(this, EventArgs.Empty);
+                SafeInvoke(() => OutputUpdated?.Invoke(this, EventArgs.Empty), nameof(OutputUpdated));
             }
         }
         catch (OperationCanceledException) { }
         catch (IOException) { }
         catch (ObjectDisposedException) { }
+        catch (Exception ex)
+        {
+            StructuredLogger.Default.LogError("TerminalSession", "Unexpected error in PTY ReadLoopAsync.", ex);
+        }
     }
 
-    private static string QuoteIfNeeded(string path) =>
-        path.Contains(' ') && !path.StartsWith('"') ? $"\"{path}\"" : path;
+    private static void SafeInvoke(Action action, string eventName)
+    {
+        try
+        {
+            action();
+        }
+        catch (Exception ex)
+        {
+            StructuredLogger.Default.LogWarning("TerminalSession", $"Subscriber exception in {eventName}: {ex.Message}");
+        }
+    }
+
+    private static string QuoteIfNeeded(string path)
+    {
+        if (string.IsNullOrEmpty(path)) return string.Empty;
+        if (!path.Contains(' ') && !path.Contains('"')) return path;
+        if (path.StartsWith('"') && path.EndsWith('"') && path.Length >= 2) return path;
+        return "\"" + path.Replace("\"", "\\\"") + "\"";
+    }
 
     public void Dispose()
     {
         if (Interlocked.Exchange(ref _disposedFlag, 1) != 0)
             return;
 
+        _responseQueue.Writer.TryComplete();
         _cts.Cancel();
         _process.Dispose();
+
+        try { Task.WhenAll(_readTask, _responseTask).Wait(TimeSpan.FromMilliseconds(400)); } catch { }
+
         _cts.Dispose();
         _writeLock.Dispose();
     }

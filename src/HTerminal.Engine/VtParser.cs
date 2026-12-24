@@ -41,6 +41,7 @@ public sealed class VtParser
     private int _intermediateCount;
     private readonly StringBuilder _oscBuffer = new(256);
     private bool _oscEscPending;
+    private bool _oscOverflowed;
     private bool _dcsEscPending;
     private int _utf8ExpectedContinuation;
 
@@ -178,9 +179,9 @@ public sealed class VtParser
 
     private void HandleEscape(byte b)
     {
-        if (b < 0x20)
+        if (b < 0x20 || b == 0x7F)
         {
-            _handler.Execute(b);
+            if (b != 0x7F) _handler.Execute(b);
             return;
         }
 
@@ -198,6 +199,7 @@ public sealed class VtParser
         {
             _oscBuffer.Clear();
             _oscEscPending = false;
+            _oscOverflowed = false;
             ResetUtf8IfIncomplete();
             _state = State.OscString;
         }
@@ -220,9 +222,9 @@ public sealed class VtParser
 
     private void HandleEscapeIntermediate(byte b)
     {
-        if (b < 0x20)
+        if (b < 0x20 || b == 0x7F)
         {
-            _handler.Execute(b);
+            if (b != 0x7F) _handler.Execute(b);
         }
         else if (b >= 0x20 && b <= 0x2F)
         {
@@ -251,9 +253,9 @@ public sealed class VtParser
 
     private void HandleCsiEntry(byte b)
     {
-        if (b < 0x20)
+        if (b < 0x20 || b == 0x7F)
         {
-            _handler.Execute(b);
+            if (b != 0x7F) _handler.Execute(b);
         }
         else if (b is >= 0x3C and <= 0x3F) // '<', '=', '>', '?'
         {
@@ -290,9 +292,9 @@ public sealed class VtParser
 
     private void HandleCsiParam(byte b)
     {
-        if (b < 0x20)
+        if (b < 0x20 || b == 0x7F)
         {
-            _handler.Execute(b);
+            if (b != 0x7F) _handler.Execute(b);
         }
         else if (b is >= (byte)'0' and <= (byte)'9')
         {
@@ -327,9 +329,9 @@ public sealed class VtParser
 
     private void HandleCsiIntermediate(byte b)
     {
-        if (b < 0x20)
+        if (b < 0x20 || b == 0x7F)
         {
-            _handler.Execute(b);
+            if (b != 0x7F) _handler.Execute(b);
         }
         else if (b is >= 0x20 and <= 0x2F)
         {
@@ -361,6 +363,7 @@ public sealed class VtParser
             }
             // Cancel incomplete OSC and process new ESC sequence
             _oscBuffer.Clear();
+            _oscOverflowed = false;
             ResetUtf8IfIncomplete();
             EnterEscape();
             HandleEscape(b);
@@ -375,19 +378,32 @@ public sealed class VtParser
             return;
         }
 
+        if (_oscOverflowed)
+            return;
+
         if (b < 0x80)
         {
             ResetUtf8IfIncomplete();
+            // Filter C0 controls and DEL inside OSC payloads
+            if (b < 0x20 || b == 0x7F)
+                return;
             if (_oscBuffer.Length < 4096)
                 _oscBuffer.Append((char)b);
+            else
+                _oscOverflowed = true;
         }
         else
         {
             TrackUtf8LeadOrContinuation(b);
             ReadOnlySpan<byte> single = stackalloc byte[1] { b };
             int chars = _utf8Decoder.GetChars(single, _charBuf, flush: false);
-            if (chars > 0 && _oscBuffer.Length < 4096)
-                _oscBuffer.Append(_charBuf, 0, chars);
+            if (chars > 0)
+            {
+                if (_oscBuffer.Length + chars <= 4096)
+                    _oscBuffer.Append(_charBuf, 0, chars);
+                else
+                    _oscOverflowed = true;
+            }
         }
     }
 
@@ -422,6 +438,12 @@ public sealed class VtParser
     private void DispatchAndClearOsc()
     {
         ResetUtf8IfIncomplete();
+        if (_oscOverflowed)
+        {
+            _oscBuffer.Clear();
+            _oscOverflowed = false;
+            return;
+        }
         string payload = _oscBuffer.ToString();
         _oscBuffer.Clear();
         _handler.OscDispatch(payload);
@@ -458,6 +480,8 @@ public sealed class VtParser
         {
             _utf8ExpectedContinuation = 0;
             _utf8Decoder.Reset();
+            if (_state == State.Ground)
+                _handler.Print("\uFFFD");
         }
     }
 

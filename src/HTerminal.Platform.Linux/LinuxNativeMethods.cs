@@ -1,31 +1,33 @@
 // Copyright © 2026 Hayder Fuad. All Rights Reserved.
 // Contact: +967776797221 | H-Terminal Cross-Platform Terminal Emulator
 
-using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
+using System.Text;
 
 namespace HTerminal.Platform.Linux;
 
 /// <summary>
-/// Safe Linux POSIX P/Invoke and raw function-pointer bindings for x86_64 and ARM64.
-/// Uses pre-resolved native function pointers so fork()-to-execve() performs zero CLR transitions.
+/// Safe Linux POSIX bindings for x86_64 and ARM64 using proper errno capture,
+/// O_CLOEXEC descriptors, and volatile double-checked initialization.
+/// Process spawning is delegated to .NET's native Process.Start + hterminal-pty-helper
+/// so managed code never calls fork() inside a multithreaded CLR.
 /// </summary>
 [SupportedOSPlatform("linux")]
 internal static unsafe class LinuxNativeMethods
 {
     public const int O_RDWR = 0x0002;
-    public const int O_NONBLOCK = 0x0800; // Note: 0x0800 on Linux x86_64 and aarch64
-    public const int O_NOCTTY = 0x0100;   // Note: 0x0100 on Linux x86_64 and aarch64
+    public const int O_NONBLOCK = 0x0800; // Linux x86_64 and aarch64
+    public const int O_NOCTTY = 0x0100;   // Linux x86_64 and aarch64
+    public const int O_CLOEXEC = 0x80000; // Linux x86_64 and aarch64
     public const int F_GETFL = 3;
     public const int F_SETFL = 4;
+    public const int F_GETFD = 1;
+    public const int F_SETFD = 2;
+    public const int FD_CLOEXEC = 1;
 
-    public const int STDIN_FILENO = 0;
-    public const int STDOUT_FILENO = 1;
-    public const int STDERR_FILENO = 2;
+    public const int X_OK = 1;
 
-    public const ulong TIOCSCTTY = 0x540E;
-    public const ulong TIOCGWINSZ = 0x5413;
     public const ulong TIOCSWINSZ = 0x5414;
 
     public const int TCSANOW = 0;
@@ -47,9 +49,6 @@ internal static unsafe class LinuxNativeMethods
     public const int SIGQUIT = 3;
     public const int SIGKILL = 9;
     public const int SIGTERM = 15;
-    public const int SIGWINCH = 28;
-
-    public const int WNOHANG = 1;
 
     [StructLayout(LayoutKind.Sequential)]
     public struct Winsize
@@ -69,90 +68,67 @@ internal static unsafe class LinuxNativeMethods
     }
 
     private static readonly object InitLock = new();
-    private static bool _resolved;
+    private static int _resolved; // accessed via Volatile.Read/Write for ARM64 safety
 
-    // Pre-resolved async-signal-safe function pointers for zero-allocation child setup after fork().
-    private static delegate* unmanaged[Cdecl]<int*, int*, IntPtr, IntPtr, Winsize*, int> _openpty;
+    private static delegate* unmanaged[Cdecl]<int*> _errnoLocation;
     private static delegate* unmanaged[Cdecl]<int, int> _posixOpenpt;
     private static delegate* unmanaged[Cdecl]<int, int> _grantpt;
     private static delegate* unmanaged[Cdecl]<int, int> _unlockpt;
     private static delegate* unmanaged[Cdecl]<int, byte*, nuint, int> _ptsnameR;
-    private static delegate* unmanaged[Cdecl]<byte*, int, int> _open2;
-    private static delegate* unmanaged[Cdecl]<int> _fork;
-    private static delegate* unmanaged[Cdecl]<int> _setsid;
-    private static delegate* unmanaged[Cdecl]<int, int, int> _dup2;
     private static delegate* unmanaged[Cdecl]<int, int> _close;
     private static delegate* unmanaged[Cdecl]<int, ulong, IntPtr, int> _ioctl;
-    private static delegate* unmanaged[Cdecl]<IntPtr, int> _chdir;
-    private static delegate* unmanaged[Cdecl]<IntPtr, IntPtr*, IntPtr*, int> _execve;
-    private static delegate* unmanaged[Cdecl]<int, void> __exit;
+    private static delegate* unmanaged[Cdecl]<int*, int, int> _pipe2;
     private static delegate* unmanaged[Cdecl]<int*, int> _pipe;
     private static delegate* unmanaged[Cdecl]<int, int, int, int> _fcntl;
     private static delegate* unmanaged[Cdecl]<PollFd*, nuint, int, int> _poll;
     private static delegate* unmanaged[Cdecl]<int, byte*, nuint, nint> _read;
     private static delegate* unmanaged[Cdecl]<int, byte*, nuint, nint> _write;
     private static delegate* unmanaged[Cdecl]<int, int, int> _kill;
-    private static delegate* unmanaged[Cdecl]<int, int*, int, int> _waitpid;
-    private static delegate* unmanaged[Cdecl]<int, byte*, int> _tcgetattr;
-    private static delegate* unmanaged[Cdecl]<int, int, byte*, int> _tcsetattr;
     private static delegate* unmanaged[Cdecl]<int, int> _tcgetpgrp;
+    private static delegate* unmanaged[Cdecl]<byte*, int, int> _access;
     private static delegate* unmanaged[Cdecl]<uint> _geteuid;
 
     public static void EnsureInitialized()
     {
-        if (_resolved)
+        if (Volatile.Read(ref _resolved) != 0)
             return;
 
         lock (InitLock)
         {
-            if (_resolved)
+            if (Volatile.Read(ref _resolved) != 0)
                 return;
 
-            IntPtr libc = LoadFirstLibrary(["libc.so.6", "libc"]);
+            IntPtr libc = LoadFirstLibrary(["libc.so.6", "libc.so", "libc"]);
             if (libc == IntPtr.Zero)
-                throw new PlatformNotSupportedException("Failed to load Linux C library (libc.so.6).");
+                throw new PlatformNotSupportedException("Failed to load Linux C library (libc.so.6 / libc.so).");
 
-            IntPtr libutil = LoadFirstLibrary(["libutil.so.1", "libutil"]);
-
-            // On glibc >= 2.34 openpty is in libc.so.6; on older distros it lives in libutil.so.1.
-            if (!NativeLibrary.TryGetExport(libc, "openpty", out IntPtr openptySym) && libutil != IntPtr.Zero)
-                NativeLibrary.TryGetExport(libutil, "openpty", out openptySym);
-
-            _openpty = (delegate* unmanaged[Cdecl]<int*, int*, IntPtr, IntPtr, Winsize*, int>)openptySym;
-            _posixOpenpt = (delegate* unmanaged[Cdecl]<int, int>)TryExport(libc, "posix_openpt");
-            _grantpt = (delegate* unmanaged[Cdecl]<int, int>)TryExport(libc, "grantpt");
-            _unlockpt = (delegate* unmanaged[Cdecl]<int, int>)TryExport(libc, "unlockpt");
-            _ptsnameR = (delegate* unmanaged[Cdecl]<int, byte*, nuint, int>)TryExport(libc, "ptsname_r");
-            _open2 = (delegate* unmanaged[Cdecl]<byte*, int, int>)GetRequiredExport(libc, "open");
-            _fork = (delegate* unmanaged[Cdecl]<int>)GetRequiredExport(libc, "fork");
-            _setsid = (delegate* unmanaged[Cdecl]<int>)GetRequiredExport(libc, "setsid");
-            _dup2 = (delegate* unmanaged[Cdecl]<int, int, int>)GetRequiredExport(libc, "dup2");
+            _errnoLocation = (delegate* unmanaged[Cdecl]<int*>)TryExport(libc, "__errno_location");
+            _posixOpenpt = (delegate* unmanaged[Cdecl]<int, int>)GetRequiredExport(libc, "posix_openpt");
+            _grantpt = (delegate* unmanaged[Cdecl]<int, int>)GetRequiredExport(libc, "grantpt");
+            _unlockpt = (delegate* unmanaged[Cdecl]<int, int>)GetRequiredExport(libc, "unlockpt");
+            _ptsnameR = (delegate* unmanaged[Cdecl]<int, byte*, nuint, int>)GetRequiredExport(libc, "ptsname_r");
             _close = (delegate* unmanaged[Cdecl]<int, int>)GetRequiredExport(libc, "close");
             _ioctl = (delegate* unmanaged[Cdecl]<int, ulong, IntPtr, int>)GetRequiredExport(libc, "ioctl");
-            _chdir = (delegate* unmanaged[Cdecl]<IntPtr, int>)GetRequiredExport(libc, "chdir");
-            _execve = (delegate* unmanaged[Cdecl]<IntPtr, IntPtr*, IntPtr*, int>)GetRequiredExport(libc, "execve");
-            __exit = (delegate* unmanaged[Cdecl]<int, void>)GetRequiredExport(libc, "_exit");
+            _pipe2 = (delegate* unmanaged[Cdecl]<int*, int, int>)TryExport(libc, "pipe2");
             _pipe = (delegate* unmanaged[Cdecl]<int*, int>)GetRequiredExport(libc, "pipe");
             _fcntl = (delegate* unmanaged[Cdecl]<int, int, int, int>)GetRequiredExport(libc, "fcntl");
             _poll = (delegate* unmanaged[Cdecl]<PollFd*, nuint, int, int>)GetRequiredExport(libc, "poll");
             _read = (delegate* unmanaged[Cdecl]<int, byte*, nuint, nint>)GetRequiredExport(libc, "read");
             _write = (delegate* unmanaged[Cdecl]<int, byte*, nuint, nint>)GetRequiredExport(libc, "write");
             _kill = (delegate* unmanaged[Cdecl]<int, int, int>)GetRequiredExport(libc, "kill");
-            _waitpid = (delegate* unmanaged[Cdecl]<int, int*, int, int>)GetRequiredExport(libc, "waitpid");
-            _tcgetattr = (delegate* unmanaged[Cdecl]<int, byte*, int>)GetRequiredExport(libc, "tcgetattr");
-            _tcsetattr = (delegate* unmanaged[Cdecl]<int, int, byte*, int>)GetRequiredExport(libc, "tcsetattr");
             _tcgetpgrp = (delegate* unmanaged[Cdecl]<int, int>)TryExport(libc, "tcgetpgrp");
+            _access = (delegate* unmanaged[Cdecl]<byte*, int, int>)TryExport(libc, "access");
             _geteuid = (delegate* unmanaged[Cdecl]<uint>)TryExport(libc, "geteuid");
 
-            // Pre-JIT the post-fork async-signal-safe child routine before any fork occurs.
-            var childMethod = typeof(LinuxNativeMethods).GetMethod(
-                nameof(RunChildSetupAndExec),
-                System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
-            if (childMethod is not null)
-                RuntimeHelpers.PrepareMethod(childMethod.MethodHandle);
-
-            _resolved = true;
+            Volatile.Write(ref _resolved, 1);
         }
+    }
+
+    public static int GetErrno()
+    {
+        if (Volatile.Read(ref _resolved) == 0 || _errnoLocation == null)
+            return Marshal.GetLastPInvokeError();
+        return *_errnoLocation();
     }
 
     private static IntPtr LoadFirstLibrary(string[] candidates)
@@ -173,123 +149,82 @@ internal static unsafe class LinuxNativeMethods
             ? sym
             : throw new EntryPointNotFoundException($"Required POSIX symbol '{name}' was not found in libc.");
 
-    public static bool OpenPty(out int masterFd, out int slaveFd, Winsize initialSize)
+    public static bool OpenMasterPty(out int masterFd, out string slavePtsPath, Winsize initialSize, out int errorCode)
     {
         EnsureInitialized();
-        int master = -1;
-        int slave = -1;
-
-        if (_openpty != null)
-        {
-            if (_openpty(&master, &slave, IntPtr.Zero, IntPtr.Zero, &initialSize) == 0)
-            {
-                masterFd = master;
-                slaveFd = slave;
-                EnableUtf8InputFlag(slaveFd);
-                return true;
-            }
-        }
-
-        // Portable POSIX-2008 fallback (works even if openpty/libutil are absent).
-        if (_posixOpenpt != null && _grantpt != null && _unlockpt != null && _ptsnameR != null)
-        {
-            master = _posixOpenpt(O_RDWR | O_NOCTTY);
-            if (master >= 0)
-            {
-                if (_grantpt(master) == 0 && _unlockpt(master) == 0)
-                {
-                    byte* nameBuf = stackalloc byte[256];
-                    if (_ptsnameR(master, nameBuf, 256) == 0)
-                    {
-                        slave = _open2(nameBuf, O_RDWR | O_NOCTTY);
-                        if (slave >= 0)
-                        {
-                            _ioctl(slave, TIOCSWINSZ, (IntPtr)(&initialSize));
-                            EnableUtf8InputFlag(slave);
-                            masterFd = master;
-                            slaveFd = slave;
-                            return true;
-                        }
-                    }
-                }
-                _close(master);
-            }
-        }
-
         masterFd = -1;
-        slaveFd = -1;
-        return false;
-    }
+        slavePtsPath = string.Empty;
+        errorCode = 0;
 
-    private static void EnableUtf8InputFlag(int slaveFd)
-    {
-        if (_tcgetattr == null || _tcsetattr == null)
-            return;
-
-        // Allocate oversized 128-byte scratch buffer so glibc termios tail layout never overflows.
-        byte* termiosBuf = stackalloc byte[128];
-        new Span<byte>(termiosBuf, 128).Clear();
-        if (_tcgetattr(slaveFd, termiosBuf) == 0)
+        int master = _posixOpenpt(O_RDWR | O_NOCTTY | O_CLOEXEC);
+        if (master < 0)
         {
-            uint* cIflag = (uint*)termiosBuf;
-            *cIflag |= IUTF8;
-            _tcsetattr(slaveFd, TCSANOW, termiosBuf);
+            errorCode = GetErrno();
+            return false;
         }
-    }
 
-    [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.NoOptimization)]
-    private static void RunChildSetupAndExec(
-        int masterFd,
-        int slaveFd,
-        IntPtr workingDirUtf8,
-        IntPtr execPathUtf8,
-        IntPtr* argvPtr,
-        IntPtr* envpPtr)
-    {
-        _close(masterFd);
-        _setsid();
-        _ioctl(slaveFd, TIOCSCTTY, IntPtr.Zero);
-        _dup2(slaveFd, STDIN_FILENO);
-        _dup2(slaveFd, STDOUT_FILENO);
-        _dup2(slaveFd, STDERR_FILENO);
+        // Belt-and-suspenders FD_CLOEXEC and O_NONBLOCK.
+        _ = SetCloseOnExec(master);
 
-        if (slaveFd > STDERR_FILENO)
-            _close(slaveFd);
-
-        if (workingDirUtf8 != IntPtr.Zero)
-            _ = _chdir(workingDirUtf8);
-
-        _ = _execve(execPathUtf8, argvPtr, envpPtr);
-        __exit(127);
-    }
-
-    public static int ForkAndExecPtyChild(
-        int masterFd,
-        int slaveFd,
-        IntPtr workingDirUtf8,
-        IntPtr execPathUtf8,
-        IntPtr* argvPtr,
-        IntPtr* envpPtr)
-    {
-        EnsureInitialized();
-        int pid = _fork();
-        if (pid == 0)
+        if (_grantpt(master) != 0 || _unlockpt(master) != 0)
         {
-            RunChildSetupAndExec(masterFd, slaveFd, workingDirUtf8, execPathUtf8, argvPtr, envpPtr);
+            errorCode = GetErrno();
+            _close(master);
+            return false;
         }
-        return pid;
+
+        byte* nameBuf = stackalloc byte[256];
+        new Span<byte>(nameBuf, 256).Clear();
+        if (_ptsnameR(master, nameBuf, 256) != 0)
+        {
+            errorCode = GetErrno();
+            _close(master);
+            return false;
+        }
+
+        int len = 0;
+        while (len < 256 && nameBuf[len] != 0)
+            len++;
+        string path = Encoding.UTF8.GetString(nameBuf, len);
+        if (string.IsNullOrEmpty(path))
+        {
+            errorCode = EIO;
+            _close(master);
+            return false;
+        }
+
+        _ = _ioctl(master, TIOCSWINSZ, (IntPtr)(&initialSize));
+        _ = SetNonBlocking(master);
+
+        masterFd = master;
+        slavePtsPath = path;
+        return true;
     }
 
-    public static int Close(int fd)
+    public static int CreateWakePipe(int* fds)
     {
         EnsureInitialized();
-        return _close(fd);
+        if (_pipe2 != null)
+            return _pipe2(fds, O_CLOEXEC | O_NONBLOCK);
+
+        int res = _pipe(fds);
+        if (res == 0)
+        {
+            _ = SetCloseOnExec(fds[0]);
+            _ = SetCloseOnExec(fds[1]);
+            _ = SetNonBlocking(fds[0]);
+            _ = SetNonBlocking(fds[1]);
+        }
+        return res;
     }
 
-    public static int CreatePipe(int* fds)
+    public static int SetCloseOnExec(int fd)
     {
         EnsureInitialized();
-        return _pipe(fds);
+        int flags = _fcntl(fd, F_GETFD, 0);
+        if (flags < 0)
+            return -1;
+        return _fcntl(fd, F_SETFD, flags | FD_CLOEXEC);
     }
 
     public static int SetNonBlocking(int fd)
@@ -299,6 +234,26 @@ internal static unsafe class LinuxNativeMethods
         if (flags < 0)
             return -1;
         return _fcntl(fd, F_SETFL, flags | O_NONBLOCK);
+    }
+
+    public static bool IsExecutableFile(string path)
+    {
+        EnsureInitialized();
+        if (string.IsNullOrWhiteSpace(path) || Directory.Exists(path) || !File.Exists(path))
+            return false;
+
+        if (_access == null)
+            return true;
+
+        byte[] utf8 = Encoding.UTF8.GetBytes(path + "\0");
+        fixed (byte* p = utf8)
+            return _access(p, X_OK) == 0;
+    }
+
+    public static int Close(int fd)
+    {
+        EnsureInitialized();
+        return _close(fd);
     }
 
     public static int IoctlWinsize(int fd, Winsize size)
@@ -331,15 +286,6 @@ internal static unsafe class LinuxNativeMethods
         return _kill(pid, sig);
     }
 
-    public static int WaitPid(int pid, out int status, int options)
-    {
-        EnsureInitialized();
-        int st = 0;
-        int res = _waitpid(pid, &st, options);
-        status = st;
-        return res;
-    }
-
     public static int TcGetPgrp(int fd)
     {
         EnsureInitialized();
@@ -354,8 +300,6 @@ internal static unsafe class LinuxNativeMethods
 
     public static int DecodeWaitExitCode(int status)
     {
-        // Linux wait status encoding (identical across x86_64 and arm64):
-        // WTERMSIG = status & 0x7f; WIFEXITED = (WTERMSIG == 0); WEXITSTATUS = (status >> 8) & 0xff.
         int termSig = status & 0x7F;
         if (termSig == 0)
             return (status >> 8) & 0xFF;

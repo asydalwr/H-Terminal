@@ -104,11 +104,14 @@ public partial class SettingsWindow : Window
         if (_pluginManager is not null)
         {
             foreach (var p in _pluginManager.LoadedPlugins)
-                pSb.AppendLine($"• {p.Name} v{p.Version} (by {p.Author}) — {p.Description}");
+                pSb.AppendLine($"[ACTIVE] {p.Name} v{p.Version} (by {p.Author}) — {p.Description}");
+            foreach (var ext in _pluginManager.DiscoveredExternalPlugins)
+                pSb.AppendLine($"[{(ext.IsTrusted ? "TRUSTED" : "BLOCKED")}] {ext.FileName} | SHA-256: {ext.Sha256Hex} {(string.IsNullOrEmpty(ext.Status) ? "" : $"— {ext.Status}")}");
         }
         if (pSb.Length == 0)
             pSb.AppendLine("لا توجد إضافات نشطة.");
         PluginsListBox.Text = pSb.ToString();
+        TrustedPluginHashesBox.Text = string.Join(Environment.NewLine, _workingSettings.TrustedPluginHashes ?? []);
 
         PathsInfoText.Text =
             $"مجلد الإعدادات: {AppPaths.GetConfigDirectory()}\n" +
@@ -138,18 +141,37 @@ public partial class SettingsWindow : Window
         ProfileIconBox.Text = p.IconGlyph;
     }
 
-    private void ApplyProfileEdits_Click(object? sender, RoutedEventArgs e)
+    private bool ApplyPendingProfileEdits(bool showValidationError)
     {
         int idx = ProfilesList.SelectedIndex;
-        if (idx < 0 || idx >= _editableProfiles.Count) return;
+        if (idx < 0 || idx >= _editableProfiles.Count) return true;
+
+        string cmd = ProfileCommandBox.Text?.Trim() ?? string.Empty;
+        if (!string.IsNullOrWhiteSpace(cmd) && !SecurityGuard.IsValidExecutablePath(cmd))
+        {
+            if (showValidationError)
+                _ = ShowMessageAsync("مسار غير صالح", "المسار التنفيذي (CommandLine) غير مسموح أو يحتوي على أحرف غير آمنة.");
+            return false;
+        }
 
         var p = _editableProfiles[idx];
         p.Name = string.IsNullOrWhiteSpace(ProfileNameBox.Text) ? p.Name : ProfileNameBox.Text.Trim();
-        p.CommandLine = ProfileCommandBox.Text?.Trim() ?? p.CommandLine;
+        if (!string.IsNullOrWhiteSpace(cmd))
+            p.CommandLine = cmd;
         p.Arguments = ProfileArgsBox.Text?.Trim() ?? string.Empty;
         string workDir = ProfileWorkDirBox.Text?.Trim() ?? AppPaths.GetDefaultHomeDirectory();
         p.WorkingDirectory = SecurityGuard.IsValidWorkingDirectory(workDir) ? workDir : AppPaths.GetDefaultHomeDirectory();
         p.IconGlyph = string.IsNullOrWhiteSpace(ProfileIconBox.Text) ? ">_" : ProfileIconBox.Text.Trim();
+        return true;
+    }
+
+    private void ApplyProfileEdits_Click(object? sender, RoutedEventArgs e)
+    {
+        int idx = ProfilesList.SelectedIndex;
+        if (idx < 0 || idx >= _editableProfiles.Count) return;
+        if (!ApplyPendingProfileEdits(showValidationError: true))
+            return;
+
         RefreshProfilesList();
         ProfilesList.SelectedIndex = idx;
     }
@@ -188,10 +210,11 @@ public partial class SettingsWindow : Window
 
     private void RediscoverShells_Click(object? sender, RoutedEventArgs e)
     {
+        var cmp = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
         var discovered = PtyBackendRegistry.ShellDiscovery?.DiscoverInstalledShells() ?? [];
         foreach (var d in discovered)
         {
-            if (!_editableProfiles.Any(p => string.Equals(p.CommandLine, d.CommandLine, StringComparison.Ordinal)))
+            if (!_editableProfiles.Any(p => string.Equals(p.CommandLine, d.CommandLine, cmp)))
                 _editableProfiles.Add(d);
         }
         RefreshProfilesList();
@@ -210,6 +233,8 @@ public partial class SettingsWindow : Window
 
     private async void ExportSettings_Click(object? sender, RoutedEventArgs e)
     {
+        if (!ApplyPendingProfileEdits(showValidationError: true))
+            return;
         CommitFieldsToWorking();
         var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
@@ -218,8 +243,15 @@ public partial class SettingsWindow : Window
         });
         if (file is not null)
         {
-            string json = JsonSerializer.Serialize(_workingSettings, new JsonSerializerOptions { WriteIndented = true });
-            await File.WriteAllTextAsync(file.Path.LocalPath, json);
+            try
+            {
+                _settingsService.ExportSettings(_workingSettings, file.Path.LocalPath);
+            }
+            catch (Exception ex)
+            {
+                StructuredLogger.Default.LogWarning("SettingsExport", ex.Message);
+                await ShowMessageAsync("خطأ في التصدير", ex.Message);
+            }
         }
     }
 
@@ -234,19 +266,38 @@ public partial class SettingsWindow : Window
 
         try
         {
-            string json = await File.ReadAllTextAsync(files[0].Path.LocalPath);
-            var imported = JsonSerializer.Deserialize<AppSettings>(json);
-            if (imported is not null)
-            {
-                _settingsService.Save(imported);
-                Saved = true;
-                Close();
-            }
+            var imported = _settingsService.ImportSettings(files[0].Path.LocalPath);
+            _settingsService.Save(imported);
+            Saved = true;
+            Close();
         }
         catch (Exception ex)
         {
             StructuredLogger.Default.LogWarning("SettingsImport", ex.Message);
+            await ShowMessageAsync("فشل استيراد الإعدادات", $"تعذر استيراد الملف بأمان:\n{ex.Message}");
         }
+    }
+
+    private async Task ShowMessageAsync(string title, string message)
+    {
+        var dlg = new Window
+        {
+            Title = title,
+            Width = 420,
+            Height = 160,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            CanResize = false
+        };
+        var ok = new Button { Content = "موافق", HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left, Padding = new Avalonia.Thickness(14, 5) };
+        ok.Click += (_, _) => dlg.Close();
+        dlg.Content = new StackPanel
+        {
+            Margin = new Avalonia.Thickness(16),
+            Spacing = 12,
+            FlowDirection = Avalonia.Media.FlowDirection.RightToLeft,
+            Children = { new TextBlock { Text = message, TextWrapping = Avalonia.Media.TextWrapping.Wrap }, ok }
+        };
+        await dlg.ShowDialog(this);
     }
 
     private void CommitFieldsToWorking()
@@ -262,7 +313,11 @@ public partial class SettingsWindow : Window
         if (Enum.TryParse<CursorShape>(CursorShapeCombo.SelectedItem?.ToString(), out var cs))
             _workingSettings.CursorShape = cs;
         _workingSettings.BackgroundOpacity = Math.Clamp(OpacitySlider.Value, 0.45, 1.0);
-        _workingSettings.BackgroundImagePath = string.IsNullOrWhiteSpace(BgImagePathBox.Text) ? null : BgImagePathBox.Text.Trim();
+
+        string? bgPath = string.IsNullOrWhiteSpace(BgImagePathBox.Text) ? null : BgImagePathBox.Text.Trim();
+        _workingSettings.BackgroundImagePath = bgPath is not null && SecurityGuard.IsSafeBackgroundImagePath(AppPaths.ExpandPathVariables(bgPath))
+            ? bgPath
+            : null;
 
         _workingSettings.EnableArabicShaping = EnableArabicShapingCheck.IsChecked == true;
         _workingSettings.EnableBidiLayout = EnableBidiCheck.IsChecked == true;
@@ -282,13 +337,25 @@ public partial class SettingsWindow : Window
         if (TbNewWindowCheck.IsChecked == true) tb.Add("NewWindow");
         if (TbSettingsCheck.IsChecked == true) tb.Add("Settings");
         if (TbAboutCheck.IsChecked == true) tb.Add("About");
+        // Ensure user cannot lock themselves out of Settings button when all checkboxes are cleared.
+        if (tb.Count == 0)
+            tb.Add("Settings");
         _workingSettings.VisibleToolbarItems = tb;
+
+        _workingSettings.TrustedPluginHashes = (TrustedPluginHashesBox.Text ?? string.Empty)
+            .Split(['\r', '\n', ',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(h => h.Length == 64 && h.All(Uri.IsHexDigit))
+            .Select(h => h.ToUpperInvariant())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
 
         _workingSettings.Profiles = _editableProfiles;
     }
 
     private void SaveButton_Click(object? sender, RoutedEventArgs e)
     {
+        if (!ApplyPendingProfileEdits(showValidationError: true))
+            return;
         CommitFieldsToWorking();
         _settingsService.Save(_workingSettings);
         Saved = true;

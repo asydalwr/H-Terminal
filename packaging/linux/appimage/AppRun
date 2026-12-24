@@ -1,4 +1,9 @@
 #!/bin/sh
 HERE="$(dirname "$(readlink -f "$0")")"
-export LD_LIBRARY_PATH="${HERE}/opt/h-terminal:${LD_LIBRARY_PATH:-}"
+export HTERMINAL_ORIGINAL_LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}"
+if [ -n "${LD_LIBRARY_PATH:-}" ]; then
+  export LD_LIBRARY_PATH="${HERE}/opt/h-terminal:${LD_LIBRARY_PATH}"
+else
+  export LD_LIBRARY_PATH="${HERE}/opt/h-terminal"
+fi
 exec "${HERE}/opt/h-terminal/h-terminal" "$@"

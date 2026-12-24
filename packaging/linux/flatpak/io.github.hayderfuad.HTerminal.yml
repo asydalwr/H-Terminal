@@ -22,7 +22,11 @@ modules:
         DOTNET_CLI_TELEMETRY_OPTOUT: '1'
         DOTNET_NOLOGO: '1'
     build-commands:
-      - mkdir -p /app/opt/h-terminal /app/bin /app/share/applications /app/share/metainfo /app/share/icons/hicolor/scalable/apps /app/share/icons/hicolor/256x256/apps
+      - |
+        RID="linux-x64"
+        if [ "$(uname -m)" = "aarch64" ]; then RID="linux-arm64"; fi
+        dotnet publish src/HTerminal.Linux.App/HTerminal.Linux.App.csproj -c Release -r "${RID}" --self-contained true -p:PublishSingleFile=false -p:DebugType=None -o publish-out
+      - mkdir -p /app/opt/h-terminal /app/bin /app/share/applications /app/share/metainfo /app/share/icons/hicolor/scalable/apps /app/share/icons/hicolor/256x256/apps /app/share/icons/hicolor/512x512/apps
       - cp -a publish-out/* /app/opt/h-terminal/
       - chmod 0755 /app/opt/h-terminal/h-terminal
       - ln -s /app/opt/h-terminal/h-terminal /app/bin/h-terminal

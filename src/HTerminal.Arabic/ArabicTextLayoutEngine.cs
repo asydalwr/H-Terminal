@@ -93,8 +93,8 @@ public sealed class ArabicTextLayoutEngine
                 Array.Empty<int>());
         }
 
-        // Fast path for pure ASCII/LTR lines without Arabic characters
-        if (!ArabicUnicode.ContainsArabic(logicalLine))
+        // Fast path for pure ASCII/LTR lines without RTL characters or directional controls
+        if (!ArabicUnicode.ContainsRtlOrBidiTrigger(logicalLine) && forcedBaseDirection != TextDirection.RightToLeft)
         {
             var identity = new int[logicalLine.Length];
             for (int i = 0; i < identity.Length; i++) identity[i] = i;
@@ -109,7 +109,7 @@ public sealed class ArabicTextLayoutEngine
 
         var bidi = enableBidi
             ? BidiEngine.ResolveLayout(logicalLine, forcedBaseDirection)
-            : CreateIdentityBidi(logicalLine);
+            : CreateIdentityBidi(logicalLine, forcedBaseDirection);
 
         var segments = new List<VisualRenderSegment>(bidi.VisualRuns.Count);
 
@@ -154,14 +154,16 @@ public sealed class ArabicTextLayoutEngine
         return sb.ToString();
     }
 
-    private static BidiLayoutResult CreateIdentityBidi(string logicalLine)
+    private static BidiLayoutResult CreateIdentityBidi(string logicalLine, TextDirection? forcedBaseDirection)
     {
+        var dir = forcedBaseDirection ?? TextDirection.LeftToRight;
+        bool isRtl = dir == TextDirection.RightToLeft;
         var identity = new int[logicalLine.Length];
         for (int i = 0; i < identity.Length; i++) identity[i] = i;
         return new BidiLayoutResult(
             logicalLine,
-            TextDirection.LeftToRight,
-            [new BidiRun(0, logicalLine.Length, 0, false, logicalLine)],
+            dir,
+            [new BidiRun(0, logicalLine.Length, isRtl ? (byte)1 : (byte)0, isRtl, logicalLine)],
             identity,
             identity);
     }

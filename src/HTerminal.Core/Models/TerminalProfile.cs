@@ -13,7 +13,8 @@ public sealed class TerminalProfile
     public string IconGlyph { get; set; } = "";
     public string? StartupCommand { get; set; }
     public string? ThemeId { get; set; }
-    public Dictionary<string, string> EnvironmentVariables { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, string> EnvironmentVariables { get; set; } = new(
+        OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
     public bool IsAutoDiscovered { get; set; }
     public bool IsDefault { get; set; }
 }
@@ -23,15 +24,15 @@ public sealed class TerminalTheme
     public string Id { get; set; } = "dark-fluent";
     public string Name { get; set; } = "H-Terminal Dark";
     public bool IsDark { get; set; } = true;
-    public string BackgroundHex { get; set; } = "#12141A";
-    public string SurfaceHex { get; set; } = "#1B1F2A";
-    public string ChromeHex { get; set; } = "#0E1015";
-    public string ForegroundHex { get; set; } = "#E8ECF2";
+    public string BackgroundHex { get; set; } = "#060A13";
+    public string SurfaceHex { get; set; } = "#131C31";
+    public string ChromeHex { get; set; } = "#0A0F1C";
+    public string ForegroundHex { get; set; } = "#F8FAFC";
     public string MutedForegroundHex { get; set; } = "#94A3B8";
-    public string AccentHex { get; set; } = "#3B82F6";
-    public string BorderHex { get; set; } = "#2A3142";
-    public string CursorHex { get; set; } = "#60A5FA";
-    public string SelectionHex { get; set; } = "#2563EB";
+    public string AccentHex { get; set; } = "#38BDF8";
+    public string BorderHex { get; set; } = "#1E293B";
+    public string CursorHex { get; set; } = "#22D3EE";
+    public string SelectionHex { get; set; } = "#1E3A5F";
     public string[] Ansi16Hex { get; set; } =
     [
         "#18181E", "#EF4444", "#22C55E", "#EAB308",
@@ -40,13 +41,39 @@ public sealed class TerminalTheme
         "#60A5FA", "#C084FC", "#22D3EE", "#F8FAFC"
     ];
 
+    public TerminalTheme Clone() => new()
+    {
+        Id = Id,
+        Name = Name,
+        IsDark = IsDark,
+        BackgroundHex = BackgroundHex,
+        SurfaceHex = SurfaceHex,
+        ChromeHex = ChromeHex,
+        ForegroundHex = ForegroundHex,
+        MutedForegroundHex = MutedForegroundHex,
+        AccentHex = AccentHex,
+        BorderHex = BorderHex,
+        CursorHex = CursorHex,
+        SelectionHex = SelectionHex,
+        Ansi16Hex = Ansi16Hex is not null ? (string[])Ansi16Hex.Clone() : []
+    };
+
     public ColorPalette ToPalette()
     {
+        var fallback = new ColorPalette();
         var ansi = new (byte, byte, byte)[16];
+        var srcAnsi = Ansi16Hex ?? [];
         for (int i = 0; i < 16; i++)
         {
-            var c = i < Ansi16Hex.Length ? TerminalColor.FromHex(Ansi16Hex[i]) : TerminalColor.FromRgb(200, 200, 200);
-            ansi[i] = (c.R, c.G, c.B);
+            if (i < srcAnsi.Length)
+            {
+                var c = TerminalColor.FromHex(srcAnsi[i]);
+                ansi[i] = c.Kind == ColorKind.Rgb ? (c.R, c.G, c.B) : fallback.Ansi16[i];
+            }
+            else
+            {
+                ansi[i] = fallback.Ansi16[i];
+            }
         }
 
         var fg = TerminalColor.FromHex(ForegroundHex);
@@ -56,10 +83,10 @@ public sealed class TerminalTheme
 
         return new ColorPalette
         {
-            Foreground = (fg.R, fg.G, fg.B),
-            Background = (bg.R, bg.G, bg.B),
-            Cursor = (cur.R, cur.G, cur.B),
-            Selection = (sel.R, sel.G, sel.B),
+            Foreground = fg.Kind == ColorKind.Rgb ? (fg.R, fg.G, fg.B) : fallback.Foreground,
+            Background = bg.Kind == ColorKind.Rgb ? (bg.R, bg.G, bg.B) : fallback.Background,
+            Cursor = cur.Kind == ColorKind.Rgb ? (cur.R, cur.G, cur.B) : fallback.Cursor,
+            Selection = sel.Kind == ColorKind.Rgb ? (sel.R, sel.G, sel.B) : fallback.Selection,
             Ansi16 = ansi
         };
     }
@@ -96,17 +123,21 @@ public enum CursorShape
 
 public sealed class AppSettings
 {
-    public int SchemaVersion { get; set; } = 1;
-    public string ActiveThemeId { get; set; } = "dark-fluent";
-    public string DefaultProfileId { get; set; } = "pwsh-default";
-    public string FontFamily { get; set; } = "Cascadia Mono, Consolas, Segoe UI";
-    public string ArabicFallbackFontFamily { get; set; } = "Segoe UI, Tahoma, Arial";
+    public int SchemaVersion { get; set; } = 2;
+    public string ActiveThemeId { get; set; } = "oled-dark";
+    public string DefaultProfileId { get; set; } = OperatingSystem.IsWindows() ? "pwsh-default" : "bash-default";
+    public string FontFamily { get; set; } = OperatingSystem.IsWindows()
+        ? "Cascadia Mono, JetBrains Mono, Consolas, Segoe UI"
+        : "JetBrains Mono, DejaVu Sans Mono, Liberation Mono";
+    public string ArabicFallbackFontFamily { get; set; } = OperatingSystem.IsWindows()
+        ? "IBM Plex Sans Arabic, Segoe UI, Tahoma, Arial"
+        : "IBM Plex Sans Arabic, Noto Sans Arabic, Noto Naskh Arabic, DejaVu Sans";
     public double FontSize { get; set; } = 14.0;
-    public double LineHeightMultiplier { get; set; } = 1.25;
+    public double LineHeightMultiplier { get; set; } = 1.3;
     public double BackgroundOpacity { get; set; } = 0.94;
     public string? BackgroundImagePath { get; set; }
     public double BackgroundImageOpacity { get; set; } = 0.25;
-    public BackdropMaterial Backdrop { get; set; } = BackdropMaterial.Mica;
+    public BackdropMaterial Backdrop { get; set; } = OperatingSystem.IsWindows() ? BackdropMaterial.Mica : BackdropMaterial.None;
     public CursorShape CursorShape { get; set; } = CursorShape.Bar;
     public bool CopyOnSelect { get; set; } = false;
     public bool WarnOnMultiLinePaste { get; set; } = true;
@@ -116,10 +147,12 @@ public sealed class AppSettings
     public bool EnableBidiLayout { get; set; } = true;
     public bool EnableClickableUrls { get; set; } = true;
     public bool EnableCommandSuggestions { get; set; } = true;
+    public bool ShowQuickCommandBar { get; set; } = true;
     public bool RestoreSessionsOnStartup { get; set; } = true;
     public int ScrollbackLines { get; set; } = 10000;
     public bool TelemetryEnabled { get; set; } = false; // Strictly off by default
     public List<string> VisibleToolbarItems { get; set; } = ["Search", "Palette", "SplitV", "SplitH", "NewWindow", "Settings", "About"];
+    public List<string> TrustedPluginHashes { get; set; } = [];
     public List<TerminalProfile> Profiles { get; set; } = [];
     public List<TerminalTheme> CustomThemes { get; set; } = [];
     public List<KeyBindingConfig> KeyBindings { get; set; } = [];

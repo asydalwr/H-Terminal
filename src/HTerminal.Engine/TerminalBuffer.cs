@@ -52,16 +52,22 @@ public sealed class TerminalLine
         if (col < 0 || col >= Cells.Length || count <= 0) return;
         int n = Math.Min(count, Cells.Length - col);
 
+        var blank = TerminalCell.Empty;
+        blank.Background = fillBackground;
+
+        if (col > 0 && Cells[col].IsWideContinuation)
+            Cells[col - 1] = blank;
+
         for (int i = Cells.Length - 1; i >= col + n; i--)
             Cells[i] = Cells[i - n];
 
-        var blank = TerminalCell.Empty;
-        blank.Background = fillBackground;
         for (int i = col; i < col + n; i++)
             Cells[i] = blank;
 
         if (col + n < Cells.Length && Cells[col + n].IsWideContinuation)
             Cells[col + n] = blank;
+        if (Cells.Length > 0 && Cells[^1].Width == 2)
+            Cells[^1] = blank;
 
         Revision++;
     }
@@ -71,11 +77,15 @@ public sealed class TerminalLine
         if (col < 0 || col >= Cells.Length || count <= 0) return;
         int n = Math.Min(count, Cells.Length - col);
 
+        var blank = TerminalCell.Empty;
+        blank.Background = fillBackground;
+
+        if (col > 0 && Cells[col].IsWideContinuation)
+            Cells[col - 1] = blank;
+
         for (int i = col; i < Cells.Length - n; i++)
             Cells[i] = Cells[i + n];
 
-        var blank = TerminalCell.Empty;
-        blank.Background = fillBackground;
         for (int i = Cells.Length - n; i < Cells.Length; i++)
             Cells[i] = blank;
 
@@ -87,7 +97,7 @@ public sealed class TerminalLine
 
     public void Resize(int newColumns)
     {
-        if (newColumns == Cells.Length) return;
+        if (newColumns <= 0 || newColumns == Cells.Length) return;
         var next = new TerminalCell[newColumns];
         int copy = Math.Min(Cells.Length, newColumns);
         Array.Copy(Cells, next, copy);
@@ -185,7 +195,10 @@ public sealed class TerminalBuffer
     /// </summary>
     public TerminalLine GetAbsoluteLine(int absoluteIndex)
     {
-        if (absoluteIndex >= 0 && absoluteIndex < _scrollbackCount)
+        if (absoluteIndex < 0)
+            return _scrollbackCount > 0 ? _scrollbackRing[_scrollbackHead] : _screen[0];
+
+        if (absoluteIndex < _scrollbackCount)
         {
             int ringIdx = (_scrollbackHead + absoluteIndex) % _scrollbackRing.Length;
             return _scrollbackRing[ringIdx];
@@ -321,31 +334,75 @@ public sealed class TerminalBuffer
         newColumns = Math.Max(2, newColumns);
         newRows = Math.Max(2, newRows);
 
-        foreach (var line in _screen)
-            line.Resize(newColumns);
+        bool rowsChanged = newRows != Rows;
 
-        if (newRows != Rows)
+        if (newColumns != Columns)
+        {
+            for (int i = 0; i < _scrollbackCount; i++)
+            {
+                int ringIdx = (_scrollbackHead + i) % _scrollbackRing.Length;
+                _scrollbackRing[ringIdx].Resize(newColumns);
+            }
+            foreach (var line in _screen)
+                line.Resize(newColumns);
+        }
+
+        if (rowsChanged)
         {
             var next = new TerminalLine[newRows];
-            int copy = Math.Min(Rows, newRows);
-            Array.Copy(_screen, next, copy);
-            for (int r = copy; r < newRows; r++)
-                next[r] = new TerminalLine(newColumns);
+            if (newRows < Rows)
+            {
+                // Push overflowing top rows into scrollback so the active bottom prompt stays visible.
+                int dropTop = Rows - newRows;
+                if (_maxScrollback > 0)
+                {
+                    for (int r = 0; r < dropTop; r++)
+                    {
+                        if (_scrollbackCount < _maxScrollback)
+                        {
+                            int writeIdx = (_scrollbackHead + _scrollbackCount) % _scrollbackRing.Length;
+                            _scrollbackRing[writeIdx] = _screen[r];
+                            _scrollbackCount++;
+                        }
+                        else
+                        {
+                            _scrollbackRing[_scrollbackHead] = _screen[r];
+                            _scrollbackHead = (_scrollbackHead + 1) % _scrollbackRing.Length;
+                        }
+                    }
+                }
+                Array.Copy(_screen, dropTop, next, 0, newRows);
+            }
+            else
+            {
+                Array.Copy(_screen, next, Rows);
+                for (int r = Rows; r < newRows; r++)
+                    next[r] = new TerminalLine(newColumns);
+            }
             _screen = next;
         }
 
         Columns = newColumns;
         Rows = newRows;
-        ScrollTop = 0;
-        ScrollBottom = Rows - 1;
+        if (rowsChanged)
+        {
+            ScrollTop = 0;
+            ScrollBottom = Rows - 1;
+        }
         Revision++;
     }
 
     public string DumpAllLogicalText()
     {
         var sb = new StringBuilder();
-        for (int i = 0; i < TotalLineCount; i++)
-            sb.AppendLine(GetAbsoluteLine(i).GetLogicalText());
+        int total = TotalLineCount;
+        for (int i = 0; i < total; i++)
+        {
+            var line = GetAbsoluteLine(i);
+            sb.Append(line.GetLogicalText());
+            if (!line.IsWrapped && i < total - 1)
+                sb.AppendLine();
+        }
         return sb.ToString();
     }
 
@@ -367,7 +424,8 @@ public sealed class TerminalBuffer
             {
                 int cellCol = line.LogicalCharIndexToCellColumn(pos);
                 int endCol = line.LogicalCharIndexToCellColumn(pos + query.Length - 1);
-                hits.Add((absIdx, cellCol, Math.Max(1, endCol - cellCol + 1)));
+                int endWidth = endCol < line.Cells.Length && line.Cells[endCol].Width == 2 ? 2 : 1;
+                hits.Add((absIdx, cellCol, Math.Max(1, endCol - cellCol + endWidth)));
                 pos += Math.Max(1, query.Length);
             }
         }

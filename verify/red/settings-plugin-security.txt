@@ -1,0 +1,33 @@
+# made by 100x verify mutate
+# command: dotnet test tests/HTerminal.CoreTests/HTerminal.CoreTests.csproj -c Release
+# defect: src/HTerminal.Configuration/SettingsService.cs:120 edit: Allow untrusted imported JSON to smuggle trusted plugin hashes
+# exit: 1
+# digest: 69a8031b34b86844
+FAIL  settings-plugin-security. a planted defect made the check fail at src/HTerminal.Configuration/SettingsService.cs:120: edit: Allow untrusted imported JSON to smuggle trusted plugin hashes (exit 1)
+Determining projects to restore...
+  All projects are up-to-date for restore.
+  HTerminal.Core -> <project>/src/HTerminal.Core/bin/Release/net8.0/HTerminal.Core.dll
+  HTerminal.Diagnostics -> <project>/src/HTerminal.Diagnostics/bin/Release/net8.0/HTerminal.Diagnostics.dll
+  HTerminal.Arabic -> <project>/src/HTerminal.Arabic/bin/Release/net8.0/HTerminal.Arabic.dll
+  HTerminal.Plugins -> <project>/src/HTerminal.Plugins/bin/Release/net8.0/HTerminal.Plugins.dll
+  HTerminal.Configuration -> <project>/src/HTerminal.Configuration/bin/Release/net8.0/HTerminal.Configuration.dll
+  HTerminal.Services -> <project>/src/HTerminal.Services/bin/Release/net8.0/HTerminal.Services.dll
+  HTerminal.Engine -> <project>/src/HTerminal.Engine/bin/Release/net8.0/HTerminal.Engine.dll
+  HTerminal.CoreTests -> <project>/tests/HTerminal.CoreTests/bin/Release/net8.0/HTerminal.CoreTests.dll
+Test run for <project>/tests/HTerminal.CoreTests/bin/Release/net8.0/HTerminal.CoreTests.dll (.NETCoreApp,Version=v8.0)
+VSTest version 18.0.2 (x64)
+
+Starting test execution, please wait...
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.67]     HTerminal.CoreTests.SecurityAndEngineRegressionTests.SettingsService_ImportSettings_SanitizesDangerousFields [FAIL]
+  Failed HTerminal.CoreTests.SecurityAndEngineRegressionTests.SettingsService_ImportSettings_SanitizesDangerousFields [69 ms]
+  Error Message:
+   Assert.Empty() Failure: Collection was not empty
+Collection: ["AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"···]
+  Stack Trace:
+     at HTerminal.CoreTests.SecurityAndEngineRegressionTests.SettingsService_ImportSettings_SanitizesDangerousFields() in <project>/tests/HTerminal.CoreTests/SecurityAndEngineRegressionTests.cs:line 115
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+
+Failed!  - Failed:     1, Passed:    46, Skipped:     0, Total:    47, Duration: 371 ms - HTerminal.CoreTests.dll (net8.0)
+VSTEST_ARTIFACTS_DIRECTORY environment variable was not found, falling back to a user-private temporary directory. This is most likely caused by an outdated Microsoft.NET.Test.Sdk package reference in the test project.

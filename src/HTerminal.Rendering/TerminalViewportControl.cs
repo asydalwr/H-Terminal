@@ -400,14 +400,17 @@ public sealed class TerminalViewportControl : FrameworkElement
     private void LoadBackgroundImage(string? path)
     {
         _backgroundImage = null;
-        if (string.IsNullOrWhiteSpace(path) || !SecurityGuard.IsSafeBackgroundImagePath(path))
+        if (string.IsNullOrWhiteSpace(path))
+            return;
+        string expanded = HTerminal.Core.AppPaths.ExpandPathVariables(path);
+        if (!SecurityGuard.IsSafeBackgroundImagePath(expanded))
             return;
 
         try
         {
             var bmp = new BitmapImage();
             bmp.BeginInit();
-            bmp.UriSource = new Uri(path, UriKind.Absolute);
+            bmp.UriSource = new Uri(expanded, UriKind.Absolute);
             bmp.CacheOption = BitmapCacheOption.OnLoad;
             bmp.EndInit();
             bmp.Freeze();
@@ -699,21 +702,63 @@ public sealed class TerminalViewportControl : FrameworkElement
             return null;
 
         string renderText = logical;
+        var renderRuns = runs;
         if (!_settings.EnableBidiLayout || !_settings.EnableArabicShaping)
         {
-            // When user disables Bidi/Shaping explicitly, honor toggles cleanly via ArabicTextLayoutEngine
             var layout = new ArabicTextLayoutEngine().LayoutLine(
                 logical,
                 enableBidi: _settings.EnableBidiLayout,
                 enableArabicShaping: _settings.EnableArabicShaping);
-            renderText = string.Concat(layout.VisualSegments.Select(s => s.VisualText));
-            if (renderText.Length != logical.Length)
-                renderText = logical;
+
+            var sb = new StringBuilder(logical.Length);
+            var rebuiltRuns = new List<(int Start, int Length, TerminalRunProps Props)>();
+            var rebuiltCharToCell = new List<int>(logical.Length);
+            int visualPos = 0;
+            int activeStart = 0;
+            TerminalRunProps? activeProps = null;
+
+            foreach (var seg in layout.VisualSegments)
+            {
+                int srcStart = Math.Clamp(seg.LogicalStart, 0, Math.Max(0, line.Cells.Length - 1));
+                int srcCol = srcStart < charToCell.Length ? charToCell[srcStart] : srcStart;
+                srcCol = Math.Clamp(srcCol, 0, Math.Max(0, endCell - 1));
+
+                foreach (char ch in seg.VisualText)
+                {
+                    bool isAr = !_primarySupportsArabic && ArabicUnicode.ContainsArabic([ch]);
+                    var segProps = CreateRunProps(line.Cells[srcCol], isAr);
+                    if (activeProps is null)
+                    {
+                        activeProps = segProps;
+                        activeStart = visualPos;
+                    }
+                    else if (!AreRunPropsEquivalent(activeProps, segProps))
+                    {
+                        rebuiltRuns.Add((activeStart, visualPos - activeStart, activeProps));
+                        activeProps = segProps;
+                        activeStart = visualPos;
+                    }
+
+                    sb.Append(ch);
+                    rebuiltCharToCell.Add(srcCol);
+                    visualPos++;
+                }
+            }
+
+            if (activeProps is not null && visualPos > activeStart)
+                rebuiltRuns.Add((activeStart, visualPos - activeStart, activeProps));
+
+            if (sb.Length > 0 && rebuiltRuns.Count > 0)
+            {
+                renderText = sb.ToString();
+                renderRuns = rebuiltRuns;
+                charToCell = rebuiltCharToCell.ToArray();
+            }
         }
 
-        var source = new TerminalLineTextSource(renderText, runs);
+        var source = new TerminalLineTextSource(renderText, renderRuns);
         double maxWidth = Math.Max(400.0, ActualWidth > 0 ? ActualWidth * 4 : 4096.0);
-        var paraProps = new TerminalParaProps(FlowDirection.LeftToRight, runs[0].Props, _cellHeight);
+        var paraProps = new TerminalParaProps(FlowDirection.LeftToRight, renderRuns[0].Props, _cellHeight);
         var formattedLine = _textFormatter.FormatLine(source, 0, maxWidth, paraProps, null);
 
         var entry = new CachedLineEntry
@@ -974,6 +1019,16 @@ public sealed class TerminalViewportControl : FrameworkElement
             return;
         }
 
+        if ((mods & TerminalModifiers.Alt) != 0 &&
+            (mods & TerminalModifiers.Control) == 0 &&
+            e.Key >= Key.A && e.Key <= Key.Z)
+        {
+            char letter = (char)(((mods & TerminalModifiers.Shift) != 0 ? 'A' : 'a') + (e.Key - Key.A));
+            _ = _session.SendBytesAsync([0x1B, (byte)letter]);
+            e.Handled = true;
+            return;
+        }
+
         TerminalKey? mapped = e.Key switch
         {
             Key.Enter => TerminalKey.Enter,
@@ -1061,8 +1116,15 @@ public sealed class TerminalViewportControl : FrameworkElement
         if (string.IsNullOrEmpty(url) || !SecurityGuard.IsSafeHttpUrl(url))
             return false;
 
-        Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
-        return true;
+        try
+        {
+            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     private string? ResolveUrlAtPoint(Point pt)

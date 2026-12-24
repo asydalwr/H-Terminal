@@ -398,14 +398,14 @@ public partial class SettingsWindow : Window
     private void ExportSettings_Click(object sender, RoutedEventArgs e)
     {
         var dlg = new SaveFileDialog { Filter = "JSON (*.json)|*.json", FileName = "hterminal-settings.json" };
-        if (dlg.ShowDialog() == true)
+        if (dlg.ShowDialog(this) == true)
             _settingsService.ExportSettings(UpdatedSettings, dlg.FileName);
     }
 
     private void ImportSettings_Click(object sender, RoutedEventArgs e)
     {
         var dlg = new OpenFileDialog { Filter = "JSON (*.json)|*.json" };
-        if (dlg.ShowDialog() == true)
+        if (dlg.ShowDialog(this) == true)
         {
             try
             {
@@ -415,7 +415,7 @@ public partial class SettingsWindow : Window
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"تعذر استيراد ملف الإعدادات: {ex.Message}", "خطأ", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show(this, $"تعذر استيراد ملف الإعدادات: {ex.Message}", "خطأ", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
     }
@@ -459,6 +459,8 @@ public partial class SettingsWindow : Window
         if (TbNewWindowCheck.IsChecked == true) tb.Add("NewWindow");
         if (TbSettingsCheck.IsChecked == true) tb.Add("Settings");
         if (TbAboutCheck.IsChecked == true) tb.Add("About");
+        if (tb.Count == 0)
+            tb.Add("Settings");
         UpdatedSettings.VisibleToolbarItems = tb;
 
         DialogResult = true;

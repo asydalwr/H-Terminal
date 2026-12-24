@@ -6,7 +6,7 @@
         Width="780"
         Height="600"
         WindowStartupLocation="CenterOwner">
-  <Grid Margin="16" RowDefinitions="*,Auto">
+  <Grid Margin="16" RowDefinitions="*,Auto" FlowDirection="RightToLeft">
     <TabControl Grid.Row="0">
       <!-- 1. Appearance, Fonts, Themes -->
       <TabItem Header="المظهر والخطوط والسمات">
@@ -18,11 +18,11 @@
             <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
               <StackPanel Grid.Column="0" Spacing="6">
                 <TextBlock Text="الخط الأساسي (Monospace):" />
-                <TextBox x:Name="FontFamilyBox" />
+                <TextBox x:Name="FontFamilyBox" FlowDirection="LeftToRight" />
               </StackPanel>
               <StackPanel Grid.Column="1" Spacing="6">
                 <TextBlock Text="الخط العربي البديل (HarfBuzz Fallback):" />
-                <TextBox x:Name="ArabicFontBox" />
+                <TextBox x:Name="ArabicFontBox" FlowDirection="LeftToRight" />
               </StackPanel>
             </Grid>
 
@@ -49,9 +49,9 @@
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
               <StackPanel Grid.Column="0" Spacing="4">
                 <TextBlock Text="مسار صورة الخلفية (اختياري):" />
-                <TextBox x:Name="BgImagePathBox" />
+                <TextBox x:Name="BgImagePathBox" FlowDirection="LeftToRight" />
               </StackPanel>
-              <Button Grid.Column="1" Content="تصفح..." Click="BrowseBgImage_Click" VerticalAlignment="Bottom" Padding="12,7" />
+              <Button Grid.Column="1" Content="تصفح..." Click="BrowseBgImage_Click" VerticalAlignment="Bottom" Padding="12,7" AutomationProperties.Name="تصفح صورة الخلفية" />
             </Grid>
           </StackPanel>
         </ScrollViewer>
@@ -72,7 +72,7 @@
 
             <StackPanel Spacing="4" Margin="0,6,0,0">
               <TextBlock Text="عدد أسطر سجل التمرير الخلفي (Scrollback Lines):" />
-              <NumericUpDown x:Name="ScrollbackBox" Minimum="500" Maximum="100000" Increment="1000" Width="220" HorizontalAlignment="Left" />
+              <NumericUpDown x:Name="ScrollbackBox" Minimum="500" Maximum="100000" Increment="1000" Width="220" HorizontalAlignment="Right" />
             </StackPanel>
           </StackPanel>
         </ScrollViewer>
@@ -84,9 +84,9 @@
           <Grid Grid.Column="0" RowDefinitions="*,Auto,Auto">
             <ListBox x:Name="ProfilesList" Grid.Row="0" SelectionChanged="ProfilesList_SelectionChanged" />
             <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="6" Margin="0,8,0,0">
-              <Button Content="إضافة" Click="AddProfile_Click" Padding="10,5" />
-              <Button Content="حذف" Click="DeleteProfile_Click" Padding="10,5" />
-              <Button Content="افتراضي" Click="SetDefaultProfile_Click" Padding="10,5" />
+              <Button Content="إضافة" Click="AddProfile_Click" Padding="10,5" AutomationProperties.Name="إضافة ملف Shell" />
+              <Button Content="حذف" Click="DeleteProfile_Click" Padding="10,5" AutomationProperties.Name="حذف ملف Shell" />
+              <Button Content="افتراضي" Click="SetDefaultProfile_Click" Padding="10,5" AutomationProperties.Name="تعيين كافتراضي" />
             </StackPanel>
             <Button Grid.Row="2" Content="إعادة اكتشاف Shells" Click="RediscoverShells_Click" Margin="0,6,0,0" HorizontalAlignment="Stretch" />
           </Grid>
@@ -96,14 +96,14 @@
               <TextBlock Text="اسم الملف التعريفي:" />
               <TextBox x:Name="ProfileNameBox" />
               <TextBlock Text="المسار التنفيذي (CommandLine):" />
-              <TextBox x:Name="ProfileCommandBox" />
+              <TextBox x:Name="ProfileCommandBox" FlowDirection="LeftToRight" />
               <TextBlock Text="المعاملات (Arguments):" />
-              <TextBox x:Name="ProfileArgsBox" />
+              <TextBox x:Name="ProfileArgsBox" FlowDirection="LeftToRight" />
               <TextBlock Text="مجلد العمل الابتدائي (WorkingDirectory):" />
-              <TextBox x:Name="ProfileWorkDirBox" />
+              <TextBox x:Name="ProfileWorkDirBox" FlowDirection="LeftToRight" />
               <TextBlock Text="الأيقونة المختصرة (IconGlyph):" />
-              <TextBox x:Name="ProfileIconBox" Width="120" HorizontalAlignment="Left" />
-              <Button Content="تحديث الملف المحدد" Click="ApplyProfileEdits_Click" HorizontalAlignment="Left" Padding="14,7" />
+              <TextBox x:Name="ProfileIconBox" Width="120" HorizontalAlignment="Right" FlowDirection="LeftToRight" />
+              <Button Content="تحديث الملف المحدد" Click="ApplyProfileEdits_Click" HorizontalAlignment="Right" Padding="14,7" />
             </StackPanel>
           </ScrollViewer>
         </Grid>
@@ -126,7 +126,7 @@
 
             <Separator />
             <TextBlock Text="اختصارات لوحة المفاتيح النشطة:" FontWeight="SemiBold" />
-            <TextBox x:Name="KeyBindingsBox" Height="160" AcceptsReturn="True" IsReadOnly="True" TextWrapping="Wrap" />
+            <TextBox x:Name="KeyBindingsBox" Height="160" AcceptsReturn="True" IsReadOnly="True" TextWrapping="Wrap" FlowDirection="LeftToRight" />
 
             <StackPanel Orientation="Horizontal" Spacing="10">
               <Button Content="تصدير الإعدادات JSON" Click="ExportSettings_Click" Padding="12,7" />
@@ -137,22 +137,24 @@
       </TabItem>
 
       <!-- 5. Diagnostics & Plugins -->
-      <TabItem Header="التشخيص والإضافات">
+      <TabItem Header="التشخيص والإضافات والأمان">
         <ScrollViewer Padding="12">
           <StackPanel Spacing="12">
             <TextBlock Text="تقرير بيئة التشغيل الفعلي:" FontWeight="SemiBold" />
-            <TextBox x:Name="DiagnosticsReportBox" Height="140" AcceptsReturn="True" IsReadOnly="True" TextWrapping="Wrap" />
-            <TextBlock Text="الإضافات المحملة (Plugins):" FontWeight="SemiBold" />
-            <TextBox x:Name="PluginsListBox" Height="170" AcceptsReturn="True" IsReadOnly="True" TextWrapping="Wrap" />
-            <TextBlock x:Name="PathsInfoText" FontSize="12" TextWrapping="Wrap" />
+            <TextBox x:Name="DiagnosticsReportBox" Height="120" AcceptsReturn="True" IsReadOnly="True" TextWrapping="Wrap" FlowDirection="LeftToRight" />
+            <TextBlock Text="الإضافات المحملة والمكتشفة (Plugins):" FontWeight="SemiBold" />
+            <TextBox x:Name="PluginsListBox" Height="130" AcceptsReturn="True" IsReadOnly="True" TextWrapping="Wrap" FlowDirection="LeftToRight" />
+            <TextBlock Text="بصمات SHA-256 الموثوقة للإضافات الخارجية (سطر لكل بصمة):" FontWeight="SemiBold" />
+            <TextBox x:Name="TrustedPluginHashesBox" Height="74" AcceptsReturn="True" TextWrapping="NoWrap" FlowDirection="LeftToRight" PlaceholderText="مثال: 64 حرفاً ست عشرياً (SHA-256)" />
+            <TextBlock x:Name="PathsInfoText" FontSize="12" TextWrapping="Wrap" FlowDirection="LeftToRight" />
           </StackPanel>
         </ScrollViewer>
       </TabItem>
     </TabControl>
 
-    <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10" Margin="0,12,0,0">
-      <Button Content="حفظ وإغلاق" Click="SaveButton_Click" Padding="16,7" Classes="accent" />
-      <Button Content="إلغاء" Click="CancelButton_Click" Padding="14,7" />
+    <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Left" Spacing="10" Margin="0,12,0,0">
+      <Button Content="حفظ وإغلاق" Click="SaveButton_Click" Padding="16,7" Classes="accent" AutomationProperties.Name="حفظ الإعدادات وإغلاق" />
+      <Button Content="إلغاء" Click="CancelButton_Click" Padding="14,7" AutomationProperties.Name="إلغاء" />
     </StackPanel>
   </Grid>
 </Window>

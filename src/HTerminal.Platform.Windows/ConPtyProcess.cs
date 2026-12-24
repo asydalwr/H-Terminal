@@ -33,15 +33,19 @@ public sealed class ConPtyProcess : ITerminalPtyProcess
     private SafeFileHandle? _outPipeRead;
     private readonly ManualResetEvent _disposeEvent = new(false);
     private Process? _fallbackProcess;
+    private Task? _exitMonitorTask;
     private int _disposedFlag;
+    private int _hasExitedFlag;
+    private int _exitCode;
+    private bool _hasExitCode;
 
     public Stream InputStream { get; }
     public Stream OutputStream { get; }
     public int ProcessId { get; }
     public bool IsConPtyMode { get; }
     public bool IsPtyMode => IsConPtyMode;
-    public bool HasExited { get; private set; }
-    public int? ExitCode { get; private set; }
+    public bool HasExited => Volatile.Read(ref _hasExitedFlag) != 0;
+    public int? ExitCode => Volatile.Read(ref _hasExitCode) ? Volatile.Read(ref _exitCode) : null;
 
     public event EventHandler<int>? Exited;
 
@@ -72,7 +76,7 @@ public sealed class ConPtyProcess : ITerminalPtyProcess
         InputStream = new FileStream(inPipeWrite, FileAccess.Write, 4096, isAsync: false);
         OutputStream = new FileStream(outPipeRead, FileAccess.Read, 16384, isAsync: false);
 
-        _ = Task.Run(MonitorProcessExit);
+        _exitMonitorTask = Task.Run(MonitorProcessExit);
     }
 
     private ConPtyProcess(Process fallbackProcess)
@@ -83,12 +87,19 @@ public sealed class ConPtyProcess : ITerminalPtyProcess
         InputStream = fallbackProcess.StandardInput.BaseStream;
         OutputStream = fallbackProcess.StandardOutput.BaseStream;
 
+        // Drain redirected stderr asynchronously so child processes never deadlock on a full stderr pipe.
+        fallbackProcess.ErrorDataReceived += (_, _) => { };
+        try { fallbackProcess.BeginErrorReadLine(); } catch { }
+
         fallbackProcess.EnableRaisingEvents = true;
         fallbackProcess.Exited += (_, _) =>
         {
-            HasExited = true;
-            try { ExitCode = fallbackProcess.ExitCode; } catch { ExitCode = -1; }
-            Exited?.Invoke(this, ExitCode ?? -1);
+            int code = -1;
+            try { code = fallbackProcess.ExitCode; } catch { }
+            Volatile.Write(ref _exitCode, code);
+            Volatile.Write(ref _hasExitCode, true);
+            Volatile.Write(ref _hasExitedFlag, 1);
+            Exited?.Invoke(this, code);
         };
     }
 
@@ -150,7 +161,8 @@ public sealed class ConPtyProcess : ITerminalPtyProcess
         {
             inPipeWrite.Dispose();
             outPipeRead.Dispose();
-            throw new Win32Exception(hr, $"CreatePseudoConsole failed with HRESULT 0x{hr:X8}.");
+            throw Marshal.GetExceptionForHR(hr)
+                ?? new Win32Exception(hr, $"CreatePseudoConsole failed with HRESULT 0x{hr:X8}.");
         }
 
         IntPtr attrList = IntPtr.Zero;
@@ -256,13 +268,15 @@ public sealed class ConPtyProcess : ITerminalPtyProcess
         var info = new NativeMethods.JOBOBJECT_EXTENDED_LIMIT_INFORMATION();
         info.BasicLimitInformation.LimitFlags = NativeMethods.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
 
-        if (NativeMethods.SetInformationJobObject(
-            hJob,
-            NativeMethods.JobObjectExtendedLimitInformation,
-            ref info,
-            (uint)Marshal.SizeOf<NativeMethods.JOBOBJECT_EXTENDED_LIMIT_INFORMATION>()))
+        if (!NativeMethods.SetInformationJobObject(
+                hJob,
+                NativeMethods.JobObjectExtendedLimitInformation,
+                ref info,
+                (uint)Marshal.SizeOf<NativeMethods.JOBOBJECT_EXTENDED_LIMIT_INFORMATION>()) ||
+            !NativeMethods.AssignProcessToJobObject(hJob, hProcess))
         {
-            NativeMethods.AssignProcessToJobObject(hJob, hProcess);
+            NativeMethods.CloseHandle(hJob);
+            return IntPtr.Zero;
         }
 
         return hJob;
@@ -390,8 +404,9 @@ public sealed class ConPtyProcess : ITerminalPtyProcess
                 if (NativeMethods.GetExitCodeProcess(rawHandle, out uint rawCode))
                     code = unchecked((int)rawCode);
 
-                HasExited = true;
-                ExitCode = code;
+                Volatile.Write(ref _exitCode, code);
+                Volatile.Write(ref _hasExitCode, true);
+                Volatile.Write(ref _hasExitedFlag, 1);
                 Exited?.Invoke(this, code);
             }
         }
@@ -435,7 +450,8 @@ public sealed class ConPtyProcess : ITerminalPtyProcess
             {
                 if (string.IsNullOrWhiteSpace(kvp.Key) || kvp.Key.Contains('=') || kvp.Key.Contains('\0'))
                     continue;
-                merged[kvp.Key.Trim()] = Environment.ExpandEnvironmentVariables(kvp.Value.Replace("\0", string.Empty));
+                // Do not expand %VAR% in untrusted override values to prevent environment secret expansion.
+                merged[kvp.Key.Trim()] = kvp.Value.Replace("\0", string.Empty);
             }
         }
 
@@ -488,6 +504,13 @@ public sealed class ConPtyProcess : ITerminalPtyProcess
         ClosePseudoConsoleHandle();
 
         try { OutputStream.Dispose(); } catch { }
+
+        // Wait briefly for MonitorProcessExit to release its SafeProcessHandle ref before disposing handles.
+        if (_exitMonitorTask is not null)
+        {
+            try { _exitMonitorTask.Wait(TimeSpan.FromMilliseconds(500)); } catch { }
+            _exitMonitorTask = null;
+        }
 
         if (_hJob != IntPtr.Zero)
         {

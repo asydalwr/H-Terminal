@@ -98,10 +98,12 @@ public sealed class HarfBuzzArabicRenderer : IDisposable
         FontFacePair FontPair);
 
     private const int MaxCachedLines = 256;
+    private const int MaxFallbackCacheSize = 256;
 
     private readonly ConcurrentDictionary<string, FontFacePair> _fontCache = new(StringComparer.Ordinal);
-    private readonly ConcurrentDictionary<int, FontFacePair> _codepointFallbackCache = new();
+    private readonly ConcurrentDictionary<(int Codepoint, int StyleIdx), FontFacePair> _codepointFallbackCache = new();
     private readonly Dictionary<TerminalLine, ShapedLineEntry> _lineCache = new();
+    private readonly Queue<(long Tick, ShapedLineEntry Entry)> _retiredEntries = new();
     private long _frameTick;
 
     private FontFacePair[] _primaryFonts = new FontFacePair[4];
@@ -176,13 +178,29 @@ public sealed class HarfBuzzArabicRenderer : IDisposable
     public void ClearLineCache()
     {
         foreach (var entry in _lineCache.Values)
-            entry.Dispose();
+            _retiredEntries.Enqueue((_frameTick, entry));
         _lineCache.Clear();
+        DrainRetiredEntries(forceAll: false);
+    }
+
+    private void DrainRetiredEntries(bool forceAll)
+    {
+        while (_retiredEntries.Count > 0)
+        {
+            var (tick, entry) = _retiredEntries.Peek();
+            // Keep retired SKTextBlobs alive for several frames so asynchronous Skia draws finish safely.
+            if (!forceAll && (_frameTick - tick) < 4)
+                break;
+            _retiredEntries.Dequeue();
+            entry.Dispose();
+        }
     }
 
     public ShapedLineEntry? GetOrBuildLine(TerminalLine line, long frameTick)
     {
         _frameTick = frameTick;
+        DrainRetiredEntries(forceAll: false);
+
         if (_lineCache.TryGetValue(line, out var existing) && existing.Revision == line.Revision)
         {
             existing.LastUsedTick = frameTick;
@@ -191,7 +209,7 @@ public sealed class HarfBuzzArabicRenderer : IDisposable
 
         if (existing is not null)
         {
-            existing.Dispose();
+            _retiredEntries.Enqueue((frameTick, existing));
             _lineCache.Remove(line);
         }
 
@@ -221,7 +239,9 @@ public sealed class HarfBuzzArabicRenderer : IDisposable
             string content = string.IsNullOrEmpty(cell.Content) ? " " : cell.Content;
             int len = content.Length;
 
-            int codepoint = char.ConvertToUtf32(content, 0);
+            int codepoint = Rune.DecodeFromUtf16(content, out Rune rune, out _) == System.Buffers.OperationStatus.Done
+                ? rune.Value
+                : 0xFFFD;
             var baseStyle = BuildStyleKey(cell, codepoint);
 
             for (int k = 0; k < len && charPos + k < logical.Length; k++)
@@ -265,14 +285,14 @@ public sealed class HarfBuzzArabicRenderer : IDisposable
                 string slice = logical.Substring(seg.Start, seg.Length);
                 bool hasArabic = ArabicUnicode.ContainsArabic(slice);
 
-                // If shaping is disabled explicitly on Arabic, render unshaped isolated forms cleanly.
-                string shapeInput = (hasArabic && !_enableArabicShaping) ? slice : slice;
-
                 if (hasArabic && !_enableArabicShaping)
                 {
-                    // Reverse visually for RTL when HarfBuzz shaping is toggled off, char by char.
+                    // Reverse grapheme clusters visually without OpenType shaping when shaping is explicitly disabled.
+                    string unshapedVisual = visualRun.IsRightToLeft
+                        ? ReverseGraphemeClusters(slice)
+                        : slice;
                     penX = ShapeAndEmitRun(
-                        shapeInput,
+                        unshapedVisual,
                         seg.Start,
                         isRightToLeft: false,
                         useArabicShaper: false,
@@ -285,7 +305,7 @@ public sealed class HarfBuzzArabicRenderer : IDisposable
                 else
                 {
                     penX = ShapeAndEmitRun(
-                        shapeInput,
+                        slice,
                         seg.Start,
                         visualRun.IsRightToLeft,
                         useArabicShaper: hasArabic && _enableArabicShaping,
@@ -391,8 +411,8 @@ public sealed class HarfBuzzArabicRenderer : IDisposable
             float gy = penY - pos.YOffset * scale;
             float advX = pos.XAdvance * scale;
 
-            // Keep pure non-combining ASCII advances crisp to monospace grid when using primary font.
-            if (!isRightToLeft && !useArabicShaper && style.FontPair == _primaryFonts[0] && advX > 0.1f && info.Cluster < slice.Length && slice[(int)info.Cluster] < 0x80)
+            // Keep pure non-combining ASCII advances crisp to monospace grid across regular, bold, italic, and bold-italic primary fonts.
+            if (!isRightToLeft && !useArabicShaper && Array.IndexOf(_primaryFonts, style.FontPair) >= 0 && advX > 0.1f && info.Cluster < slice.Length && slice[(int)info.Cluster] < 0x80)
                 advX = _cellWidth;
 
             glyphs[i] = (ushort)info.Codepoint;
@@ -504,16 +524,22 @@ public sealed class HarfBuzzArabicRenderer : IDisposable
         if (codepoint <= 0xFFFF && ArabicUnicode.IsArabicBlock((char)codepoint) && _arabicFonts[styleIdx].SkTypeface.ContainsGlyph(codepoint))
             return _arabicFonts[styleIdx];
 
-        if (_codepointFallbackCache.TryGetValue(codepoint, out var cached))
+        var cacheKey = (codepoint, styleIdx);
+        if (_codepointFallbackCache.TryGetValue(cacheKey, out var cached))
             return cached;
 
-        var matched = SKFontManager.Default.MatchCharacter(null, SKFontStyleWeight.Normal, SKFontStyleWidth.Normal, SKFontStyleSlant.Upright, null, codepoint);
+        var weight = (styleIdx & 1) != 0 ? SKFontStyleWeight.Bold : SKFontStyleWeight.Normal;
+        var slant = (styleIdx & 2) != 0 ? SKFontStyleSlant.Italic : SKFontStyleSlant.Upright;
+        var matched = SKFontManager.Default.MatchCharacter(null, weight, SKFontStyleWidth.Normal, slant, null, codepoint);
         if (matched is not null)
         {
             var pair = CreateFontFacePair(matched);
             if (pair is not null)
             {
-                _codepointFallbackCache[codepoint] = pair;
+                if (_codepointFallbackCache.Count < MaxFallbackCacheSize)
+                    _codepointFallbackCache[cacheKey] = pair;
+                else
+                    _fontCache[$"fb|{codepoint}|{styleIdx}"] = pair;
                 return pair;
             }
             matched.Dispose();
@@ -555,19 +581,42 @@ public sealed class HarfBuzzArabicRenderer : IDisposable
 
         if (requireArabicGlyph)
         {
+            string anyKey = $"__arabic_any__|{bold}|{italic}";
+            if (_fontCache.TryGetValue(anyKey, out var cachedAny))
+                return cachedAny;
+
             var arabicAny = SKFontManager.Default.MatchCharacter(null, weight, SKFontStyleWidth.Normal, slant, ["ar"], 'ش');
             if (arabicAny is not null)
             {
                 var pair = CreateFontFacePair(arabicAny);
                 if (pair is not null)
+                {
+                    _fontCache[anyKey] = pair;
                     return pair;
+                }
                 arabicAny.Dispose();
             }
             return null;
         }
 
+        string defaultKey = "__default__";
+        if (_fontCache.TryGetValue(defaultKey, out var cachedDefault))
+            return cachedDefault;
+
         var fallback = SKTypeface.Default;
-        return CreateFontFacePair(fallback) ?? throw new InvalidOperationException("No system font is available for Skia/HarfBuzz rendering.");
+        var defPair = CreateFontFacePair(fallback) ?? throw new InvalidOperationException("No system font is available for Skia/HarfBuzz rendering.");
+        _fontCache[defaultKey] = defPair;
+        return defPair;
+    }
+
+    private static string ReverseGraphemeClusters(string text)
+    {
+        var spans = ArabicUnicode.GetGraphemeClusterSpans(text);
+        if (spans.Count <= 1) return text;
+        var sb = new StringBuilder(text.Length);
+        for (int i = spans.Count - 1; i >= 0; i--)
+            sb.Append(spans[i].Text);
+        return sb.ToString();
     }
 
     private static FontFacePair? CreateFontFacePair(SKTypeface typeface)
@@ -661,12 +710,16 @@ public sealed class HarfBuzzArabicRenderer : IDisposable
         }
 
         if (oldest is not null && _lineCache.Remove(oldest, out var evicted))
-            evicted.Dispose();
+            _retiredEntries.Enqueue((_frameTick, evicted));
     }
 
     public void Dispose()
     {
-        ClearLineCache();
+        foreach (var entry in _lineCache.Values)
+            entry.Dispose();
+        _lineCache.Clear();
+        DrainRetiredEntries(forceAll: true);
+
         foreach (var f in _fontCache.Values)
             f.Dispose();
         _fontCache.Clear();

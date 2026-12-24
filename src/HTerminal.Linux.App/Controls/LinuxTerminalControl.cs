@@ -42,6 +42,8 @@ public sealed class LinuxTerminalControl : Control
     private TerminalTheme _theme = ThemeCatalog.BuiltInThemes[0];
     private ColorPalette _palette = ThemeCatalog.BuiltInThemes[0].ToPalette();
     private Bitmap? _backgroundBitmap;
+    private SolidColorBrush? _cachedBgBrush;
+    private Color _cachedBgColor;
 
     private long _frameTick;
     private int _scrollOffset;
@@ -57,6 +59,7 @@ public sealed class LinuxTerminalControl : Control
 
     public event EventHandler<string>? CommandSubmitted;
     public event EventHandler<string>? StatusInfoChanged;
+    public event EventHandler<double>? ZoomChanged;
     public event EventHandler? PaneFocused;
     public event EventHandler? RequestSplitHorizontal;
     public event EventHandler? RequestSplitVertical;
@@ -145,12 +148,14 @@ public sealed class LinuxTerminalControl : Control
     {
         _settings.FontSize = Math.Clamp(_settings.FontSize + delta, 8.0, 36.0);
         ApplySettings(_settings);
+        ZoomChanged?.Invoke(this, _settings.FontSize);
     }
 
     public void ResetZoom()
     {
         _settings.FontSize = 14.0;
         ApplySettings(_settings);
+        ZoomChanged?.Invoke(this, _settings.FontSize);
     }
 
     public void SelectAll()
@@ -195,6 +200,10 @@ public sealed class LinuxTerminalControl : Control
         return (_activeSearchMatchIndex + 1, _searchMatches.Count);
     }
 
+    public int ActiveSearchMatchNumber => _searchMatches.Count > 0 && _activeSearchMatchIndex >= 0
+        ? _activeSearchMatchIndex + 1
+        : 0;
+
     public string GetSelectedLogicalText()
     {
         if (!_hasSelection || _session is null)
@@ -206,10 +215,11 @@ public sealed class LinuxTerminalControl : Control
 
         for (int r = Math.Max(0, top.Row); r <= Math.Min(lines.Count - 1, bottom.Row); r++)
         {
-            string logical = lines[r].GetLogicalText();
+            var line = lines[r];
+            string logical = line.GetLogicalText();
             if (string.IsNullOrEmpty(logical))
             {
-                if (r < bottom.Row) sb.AppendLine();
+                if (r < bottom.Row && !line.IsWrapped) sb.AppendLine();
                 continue;
             }
 
@@ -219,7 +229,7 @@ public sealed class LinuxTerminalControl : Control
                 (startChar, endChar) = (endChar, startChar);
 
             sb.Append(VisualLineLayout.ExtractLogicalRangeClusterAligned(logical, startChar, endChar));
-            if (r < bottom.Row)
+            if (r < bottom.Row && !line.IsWrapped)
                 sb.AppendLine();
         }
 
@@ -252,8 +262,13 @@ public sealed class LinuxTerminalControl : Control
             return;
 
         var warning = SecurityGuard.EvaluatePaste(text, _settings);
-        if (warning.RequiresConfirmation && !string.IsNullOrEmpty(warning.WarningMessage) && ConfirmPasteAsync is not null)
+        if (warning.RequiresConfirmation)
         {
+            if (ConfirmPasteAsync is null || string.IsNullOrEmpty(warning.WarningMessage))
+            {
+                StatusInfoChanged?.Invoke(this, "تم حجب لصق غير آمن لعدم توفر نافذة التأكيد.");
+                return;
+            }
             bool approved = await ConfirmPasteAsync(warning.WarningMessage);
             if (!approved)
                 return;
@@ -281,7 +296,12 @@ public sealed class LinuxTerminalControl : Control
         var bgRgb = _palette.Background;
         byte bgAlpha = (byte)Math.Clamp((int)(_settings.BackgroundOpacity * 255), 35, 255);
         var bgColor = Color.FromArgb(bgAlpha, bgRgb.R, bgRgb.G, bgRgb.B);
-        context.FillRectangle(new SolidColorBrush(bgColor), bounds);
+        if (_cachedBgBrush is null || _cachedBgColor != bgColor)
+        {
+            _cachedBgColor = bgColor;
+            _cachedBgBrush = new SolidColorBrush(bgColor);
+        }
+        context.FillRectangle(_cachedBgBrush, bounds);
 
         if (_backgroundBitmap is not null)
         {
@@ -660,50 +680,56 @@ public sealed class LinuxTerminalControl : Control
         int row = Math.Clamp((int)((p.Y - PadY) / Math.Max(1.0, _renderer.CellHeight)), 0, Math.Max(0, CurrentRows - 1));
         var coord = HitTestLogicalChar(p);
 
-        return _session.ReadState(s =>
+        var line = _session.ReadState(s =>
         {
             var lines = s.ActiveBuffer.GetViewportSnapshot(_scrollOffset);
-            if (row >= lines.Count) return null;
-            var line = lines[row];
-            var shaped = _renderer.GetOrBuildLine(line, _frameTick);
-            if (shaped is not null && coord.Column < shaped.CharIndexToCellCol.Length)
+            return row < lines.Count ? lines[row] : null;
+        });
+        if (line is null)
+            return null;
+
+        // Shape strictly outside _stateLock to avoid blocking PTY reader thread.
+        var shaped = _renderer.GetOrBuildLine(line, _frameTick);
+        if (shaped is not null && coord.Column < shaped.CharIndexToCellCol.Length)
+        {
+            int colIdx = shaped.CharIndexToCellCol[coord.Column];
+            if (colIdx >= 0 && colIdx < line.Cells.Length)
             {
-                int colIdx = shaped.CharIndexToCellCol[coord.Column];
-                if (colIdx >= 0 && colIdx < line.Cells.Length)
+                int linkId = line.Cells[colIdx].HyperlinkId;
+                if (linkId > 0)
                 {
-                    int linkId = line.Cells[colIdx].HyperlinkId;
-                    if (linkId > 0)
-                        return s.GetHyperlinkUrl(linkId);
+                    string? oscUrl = _session.ReadState(s => s.GetHyperlinkUrl(linkId));
+                    if (!string.IsNullOrEmpty(oscUrl) && SecurityGuard.IsSafeHttpUrl(oscUrl))
+                        return oscUrl;
                 }
             }
+        }
 
-            string logical = line.GetLogicalText();
-            foreach (var match in UrlDetector.FindUrls(logical))
-            {
-                if (coord.Column >= match.StartIndex && coord.Column < match.StartIndex + match.Length)
-                    return match.Url;
-            }
-            return null;
-        });
+        string logical = line.GetLogicalText();
+        foreach (var match in UrlDetector.FindUrls(logical))
+        {
+            if (coord.Column >= match.StartIndex && coord.Column < match.StartIndex + match.Length)
+                return match.Url;
+        }
+        return null;
     }
 
     private bool TryOpenUrlAtPoint(Point p)
     {
         string? url = GetUrlAtPoint(p);
-        if (string.IsNullOrWhiteSpace(url))
+        if (string.IsNullOrWhiteSpace(url) || !SecurityGuard.IsSafeHttpUrl(url))
             return false;
 
-        if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? uri) ||
-            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
-        {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? uri))
             return false;
-        }
 
         try
         {
             if (OperatingSystem.IsLinux())
             {
-                Process.Start(new ProcessStartInfo("xdg-open", uri.AbsoluteUri) { UseShellExecute = false });
+                var psi = new ProcessStartInfo("xdg-open") { UseShellExecute = false };
+                psi.ArgumentList.Add(uri.AbsoluteUri);
+                Process.Start(psi);
             }
             else
             {
@@ -751,10 +777,13 @@ public sealed class LinuxTerminalControl : Control
         try
         {
             string expanded = Core.AppPaths.ExpandPathVariables(path);
-            if (File.Exists(expanded))
+            if (SecurityGuard.IsSafeBackgroundImagePath(expanded))
                 _backgroundBitmap = new Bitmap(expanded);
         }
-        catch { }
+        catch (Exception ex)
+        {
+            StructuredLogger.Default.LogWarning("BackgroundImage", ex.Message);
+        }
     }
 
     private void BuildContextMenu()

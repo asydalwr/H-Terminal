@@ -8,6 +8,9 @@ on:
     branches: [ master, main ]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 env:
   DOTNET_CLI_TELEMETRY_OPTOUT: 1
   DOTNET_NOLOGO: 1
@@ -16,6 +19,7 @@ env:
 jobs:
   windows-build-and-test:
     runs-on: windows-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -25,8 +29,9 @@ jobs:
       - name: Restore and Build Full Solution
         run: dotnet build H-Terminal.sln -c Release
 
-      - name: Run Windows Unit, Arabic, Performance & ConPTY Integration Tests
+      - name: Run Windows Unit, Core, Arabic, Performance & ConPTY Integration Tests
         run: |
+          dotnet test tests/HTerminal.CoreTests/HTerminal.CoreTests.csproj -c Release --no-build
           dotnet test tests/HTerminal.UnitTests/HTerminal.UnitTests.csproj -c Release --no-build
           dotnet test tests/HTerminal.ArabicTests/HTerminal.ArabicTests.csproj -c Release --no-build
           dotnet test tests/HTerminal.PerformanceTests/HTerminal.PerformanceTests.csproj -c Release --no-build
@@ -45,6 +50,7 @@ jobs:
 
   linux-x64-test-deb-appimage:
     runs-on: ubuntu-24.04
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -54,10 +60,11 @@ jobs:
       - name: Install Native Shells, Arabic Fonts, and Packaging Tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y zsh fish python3 fontconfig fonts-noto-core fonts-noto-color-emoji libx11-6 libice6 libsm6 libfuse2 dpkg-dev rpm xvfb
+          sudo apt-get install -y gcc zsh fish python3 fontconfig fonts-noto-core fonts-noto-color-emoji libx11-6 libice6 libsm6 libfuse2 desktop-file-utils dpkg-dev rpm xvfb
 
       - name: Restore & Test Cross-Platform + Real Linux POSIX PTY Suite
         run: |
+          dotnet test tests/HTerminal.CoreTests/HTerminal.CoreTests.csproj -c Release
           dotnet test tests/HTerminal.ArabicTests/HTerminal.ArabicTests.csproj -c Release
           dotnet test tests/HTerminal.LinuxPlatformTests/HTerminal.LinuxPlatformTests.csproj -c Release --verbosity normal
           xvfb-run -a dotnet test tests/HTerminal.AvaloniaTests/HTerminal.AvaloniaTests.csproj -c Release --verbosity normal
@@ -74,8 +81,10 @@ jobs:
 
       - name: Build AppImage (x86_64)
         run: |
-          curl -fsSL -o /tmp/appimagetool https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage
+          APPIMAGETOOL_VER="1.9.0"
+          curl -fsSL -o /tmp/appimagetool "https://github.com/AppImage/appimagetool/releases/download/${APPIMAGETOOL_VER}/appimagetool-x86_64.AppImage"
           chmod +x /tmp/appimagetool
+          sha256sum /tmp/appimagetool
           sudo mv /tmp/appimagetool /usr/local/bin/appimagetool
           ./packaging/linux/appimage/build-appimage.sh release/linux/portable/linux-x64 ${{ env.HTERMINAL_VERSION }} x86_64 release/linux/appimage
 
@@ -87,6 +96,7 @@ jobs:
 
   linux-arm64-build:
     runs-on: ubuntu-24.04-arm
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -96,12 +106,14 @@ jobs:
       - name: Install ARM64 Test & Packaging Dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y zsh fish fonts-noto-core dpkg-dev rpm
+          sudo apt-get install -y gcc zsh fish fonts-noto-core dpkg-dev rpm xvfb
 
-      - name: Run Native ARM64 POSIX PTY & HarfBuzz Tests
+      - name: Run Native ARM64 Core, POSIX PTY & HarfBuzz Tests
         run: |
+          dotnet test tests/HTerminal.CoreTests/HTerminal.CoreTests.csproj -c Release
+          dotnet test tests/HTerminal.ArabicTests/HTerminal.ArabicTests.csproj -c Release
           dotnet test tests/HTerminal.LinuxPlatformTests/HTerminal.LinuxPlatformTests.csproj -c Release
-          dotnet test tests/HTerminal.AvaloniaTests/HTerminal.AvaloniaTests.csproj -c Release
+          xvfb-run -a dotnet test tests/HTerminal.AvaloniaTests/HTerminal.AvaloniaTests.csproj -c Release
 
       - name: Publish linux-arm64 ELF & .deb
         run: |
@@ -116,11 +128,12 @@ jobs:
 
   fedora-rpm-package-verify:
     runs-on: ubuntu-24.04
+    timeout-minutes: 25
     container: fedora:41
     steps:
       - uses: actions/checkout@v4
-      - name: Install .NET 8 SDK & rpmbuild on Fedora 41
-        run: dnf install -y dotnet-sdk-8.0 rpm-build findutils
+      - name: Install .NET 8 SDK, gcc & rpmbuild on Fedora 41
+        run: dnf install -y dotnet-sdk-8.0 gcc rpm-build findutils
 
       - name: Publish & Build Fedora/RHEL RPM
         run: |
@@ -134,3 +147,56 @@ jobs:
         with:
           name: h-terminal-linux-rpm
           path: release/linux/rpm/
+
+  publish-release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [ windows-build-and-test, linux-x64-test-deb-appimage, linux-arm64-build ]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Download Windows Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: h-terminal-windows
+          path: release-staging/windows
+
+      - name: Download Linux x64 Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: h-terminal-linux-x64
+          path: release-staging/linux-x64
+
+      - name: Download Linux ARM64 Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: h-terminal-linux-arm64
+          path: release-staging/linux-arm64
+
+      - name: Stage Versioned Release Assets
+        run: |
+          mkdir -p release-assets
+          TAG="${GITHUB_REF_NAME}"
+          if [ -f release-staging/windows/H-Terminal-Setup-x64.exe ]; then
+            cp release-staging/windows/H-Terminal-Setup-x64.exe "release-assets/H-Terminal-Setup-${TAG}-x64.exe"
+          fi
+          if [ -f release-staging/windows/H-Terminal-win-x64-Portable.zip ]; then
+            cp release-staging/windows/H-Terminal-win-x64-Portable.zip "release-assets/H-Terminal-win-x64-Portable-${TAG}.zip"
+          fi
+          if [ -f release-staging/windows/H-Terminal-win-arm64-Portable.zip ]; then
+            cp release-staging/windows/H-Terminal-win-arm64-Portable.zip "release-assets/H-Terminal-win-arm64-Portable-${TAG}.zip"
+          fi
+          if [ -f release-staging/windows/SHA256SUMS.txt ]; then
+            cp release-staging/windows/SHA256SUMS.txt release-assets/SHA256SUMS.txt
+          fi
+          find release-staging/linux-x64 release-staging/linux-arm64 -type f \( -name '*.deb' -o -name '*.AppImage' -o -name '*.tar.gz' \) -exec cp {} release-assets/ \;
+          ls -lh release-assets/
+
+      - name: Create GitHub Release and Upload Assets
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          name: "H-Terminal ${{ github.ref_name }} (Windows & Linux)"
+          files: release-assets/*
+

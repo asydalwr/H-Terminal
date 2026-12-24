@@ -6,5 +6,6 @@
   <ItemGroup>
     <ProjectReference Include="..\HTerminal.Core\HTerminal.Core.csproj" />
     <ProjectReference Include="..\HTerminal.Arabic\HTerminal.Arabic.csproj" />
+    <ProjectReference Include="..\HTerminal.Diagnostics\HTerminal.Diagnostics.csproj" />
   </ItemGroup>
 </Project>

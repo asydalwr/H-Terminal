@@ -10,57 +10,87 @@
         TransparencyLevelHint="AcrylicBlur,Blur,Transparent"
         Background="Transparent">
   <Border x:Name="RootBorder" CornerRadius="8" BorderThickness="1">
-    <Grid RowDefinitions="42,Auto,*,Auto,26">
-      <!-- Row 0: Chrome & Tab Bar + Customizable Toolbar -->
+    <Grid RowDefinitions="42,Auto,*,Auto,Auto,26">
+      <!-- Row 0: Chrome & Tab Bar + Customizable Toolbar (RTL Arabic chrome) -->
       <Border x:Name="ChromeBar" Grid.Row="0" BorderThickness="0,0,0,1" Padding="8,4">
-        <Grid ColumnDefinitions="Auto,*,Auto">
+        <Grid ColumnDefinitions="Auto,*,Auto" FlowDirection="LeftToRight">
           <!-- Brand Mark + Scrollable Tabs + New Tab + Profile Selector -->
           <Image Grid.Column="0" Source="/Assets/h-terminal.png" Width="20" Height="20" Margin="2,0,8,0" VerticalAlignment="Center" />
           <Grid Grid.Column="1" ColumnDefinitions="*,Auto,Auto">
             <ScrollViewer Grid.Column="0" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
               <StackPanel x:Name="TabsPanel" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" />
             </ScrollViewer>
-            <Button x:Name="NewTabButton" Grid.Column="1" Content="+" ToolTip.Tip="تبويب جديد (Ctrl+Shift+T)"
-                    Click="NewTabButton_Click" Padding="9,4" Margin="6,0,2,0" FontSize="15" FontWeight="Bold" />
-            <Button x:Name="ProfileDropdownButton" Grid.Column="2" Content="▾" ToolTip.Tip="اختيار ملف Shell"
-                    Click="ProfileDropdownButton_Click" Padding="7,4" Margin="0,0,6,0" />
+            <Button x:Name="NewTabButton" Grid.Column="1" ToolTip.Tip="تبويب جديد (Ctrl+Shift+T)"
+                    AutomationProperties.Name="تبويب جديد"
+                    Click="NewTabButton_Click" Padding="8,5" Margin="6,0,2,0">
+              <Path Data="M12,5 L12,19 M5,12 L19,12" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="2" Width="13" Height="13" Stretch="Uniform" />
+            </Button>
+            <Button x:Name="ProfileDropdownButton" Grid.Column="2" ToolTip.Tip="اختيار ملف Shell"
+                    AutomationProperties.Name="اختيار ملف Shell"
+                    Click="ProfileDropdownButton_Click" Padding="7,5" Margin="0,0,6,0">
+              <Path Data="M6,9 L12,15 L18,9" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.8" Fill="Transparent" Width="12" Height="12" Stretch="Uniform" />
+            </Button>
           </Grid>
 
-          <!-- Right: Customizable Toolbar -->
+          <!-- Right: Customizable Toolbar with Geometric SVG Icons -->
           <StackPanel x:Name="ToolbarPanel" Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-            <Button x:Name="BtnSearch" Content="بحث" ToolTip.Tip="بحث (Ctrl+F)" Click="ToggleSearch_Click" Padding="8,4" FontSize="12" />
-            <Button x:Name="BtnPalette" Content="الأوامر" ToolTip.Tip="لوحة الأوامر (Ctrl+Shift+P)" Click="TogglePalette_Click" Padding="8,4" FontSize="12" />
-            <Button x:Name="BtnSplitV" Content="تقسيم ↓" ToolTip.Tip="تقسيم أفقي (Alt+Shift+E)" Click="SplitVertical_Click" Padding="8,4" FontSize="12" />
-            <Button x:Name="BtnSplitH" Content="تقسيم →" ToolTip.Tip="تقسيم عمودي (Alt+Shift+D)" Click="SplitHorizontal_Click" Padding="8,4" FontSize="12" />
-            <Button x:Name="BtnNewWindow" Content="نافذة +" ToolTip.Tip="نافذة جديدة (Ctrl+Shift+N)" Click="NewWindow_Click" Padding="8,4" FontSize="12" />
-            <Button x:Name="BtnSettings" Content="الإعدادات" ToolTip.Tip="الإعدادات (Ctrl+,)" Click="OpenSettings_Click" Padding="8,4" FontSize="12" />
-            <Button x:Name="BtnAbout" Content="حول" ToolTip.Tip="حول H-Terminal" Click="OpenAbout_Click" Padding="8,4" FontSize="12" />
+            <Button x:Name="BtnSearch" ToolTip.Tip="بحث (Ctrl+Shift+F)" AutomationProperties.Name="بحث" Click="ToggleSearch_Click" Padding="8,4" FontSize="12">
+              <StackPanel Orientation="Horizontal" Spacing="5">
+                <Path Data="M11,4 A7,7 0 1,0 11,18 A7,7 0 1,0 11,4 M16.5,16.5 L21,21" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.8" Fill="Transparent" Width="13" Height="13" Stretch="Uniform" />
+                <TextBlock Text="بحث" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <Button x:Name="BtnPalette" ToolTip.Tip="لوحة الأوامر (Ctrl+Shift+P)" AutomationProperties.Name="لوحة الأوامر" Click="TogglePalette_Click" Padding="8,4" FontSize="12">
+              <StackPanel Orientation="Horizontal" Spacing="5">
+                <Path Data="M4,6 L9,11 L4,16 M11,16 L20,16" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.8" Fill="Transparent" Width="13" Height="13" Stretch="Uniform" />
+                <TextBlock Text="الأوامر" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <Button x:Name="BtnSplitV" ToolTip.Tip="تقسيم أفقي (Alt+Shift+E)" AutomationProperties.Name="تقسيم أفقي" Click="SplitVertical_Click" Padding="8,4" FontSize="12">
+              <Path Data="M3,4 L21,4 L21,20 L3,20 Z M3,12 L21,12" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.7" Fill="Transparent" Width="14" Height="14" Stretch="Uniform" />
+            </Button>
+            <Button x:Name="BtnSplitH" ToolTip.Tip="تقسيم عمودي (Alt+Shift+D)" AutomationProperties.Name="تقسيم عمودي" Click="SplitHorizontal_Click" Padding="8,4" FontSize="12">
+              <Path Data="M3,4 L21,4 L21,20 L3,20 Z M12,4 L12,20" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.7" Fill="Transparent" Width="14" Height="14" Stretch="Uniform" />
+            </Button>
+            <Button x:Name="BtnNewWindow" ToolTip.Tip="نافذة جديدة (Ctrl+Shift+N)" AutomationProperties.Name="نافذة جديدة" Click="NewWindow_Click" Padding="8,4" FontSize="12">
+              <Path Data="M4,6 L18,6 L18,18 L4,18 Z M4,10 L18,10 M14,14 L22,14 M18,10 L18,18" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.6" Fill="Transparent" Width="14" Height="14" Stretch="Uniform" />
+            </Button>
+            <Button x:Name="BtnSettings" ToolTip.Tip="الإعدادات (Ctrl+,)" AutomationProperties.Name="الإعدادات" Click="OpenSettings_Click" Padding="8,4" FontSize="12">
+              <Path Data="M12,8 A4,4 0 1,0 12,16 A4,4 0 1,0 12,8 M12,2 L12,5 M12,19 L12,22 M2,12 L5,12 M19,12 L22,12 M4.9,4.9 L7,7 M17,17 L19.1,19.1 M19.1,4.9 L17,7 M7,17 L4.9,19.1" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.6" Fill="Transparent" Width="14" Height="14" Stretch="Uniform" />
+            </Button>
+            <Button x:Name="BtnAbout" ToolTip.Tip="حول H-Terminal" AutomationProperties.Name="حول" Click="OpenAbout_Click" Padding="8,4" FontSize="12">
+              <Path Data="M12,3 A9,9 0 1,0 12,21 A9,9 0 1,0 12,3 M12,11 L12,16 M12,8 L12,8.5" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.7" Fill="Transparent" Width="14" Height="14" Stretch="Uniform" />
+            </Button>
           </StackPanel>
         </Grid>
       </Border>
 
       <!-- Row 1: Search Bar (Collapsible) -->
-      <Border x:Name="SearchBar" Grid.Row="1" IsVisible="False" BorderThickness="0,0,0,1" Padding="10,6">
-        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+      <Border x:Name="SearchBar" Grid.Row="1" IsVisible="False" BorderThickness="0,0,0,1" Padding="10,6" FlowDirection="RightToLeft">
+        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Left">
           <TextBlock Text="بحث:" VerticalAlignment="Center" FontSize="12.5" />
           <TextBox x:Name="SearchInputBox" Width="260" PlaceholderText="اكتب نصاً عربياً أو إنجليزياً للبحث..."
+                   AutomationProperties.Name="مربع البحث"
                    TextChanged="SearchInputBox_TextChanged" KeyDown="SearchInputBox_KeyDown" />
-          <Button Content="السابق" Click="SearchPrev_Click" Padding="8,4" FontSize="12" />
-          <Button Content="التالي" Click="SearchNext_Click" Padding="8,4" FontSize="12" />
-          <TextBlock x:Name="SearchCountText" Text="0/0" VerticalAlignment="Center" FontSize="12" MinWidth="44" />
-          <Button Content="✕" Click="CloseSearch_Click" Padding="7,4" FontSize="12" />
+          <Button Content="السابق" Click="SearchPrev_Click" Padding="8,4" FontSize="12" AutomationProperties.Name="النتيجة السابقة" />
+          <Button Content="التالي" Click="SearchNext_Click" Padding="8,4" FontSize="12" AutomationProperties.Name="النتيجة التالية" />
+          <TextBlock x:Name="SearchCountText" Text="0/0" VerticalAlignment="Center" FontSize="12" MinWidth="44" FlowDirection="LeftToRight" />
+          <Button ToolTip.Tip="إغلاق البحث (Esc)" AutomationProperties.Name="إغلاق البحث" Click="CloseSearch_Click" Padding="7,4">
+            <Path Data="M6,6 L18,18 M18,6 L6,18" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.8" Width="11" Height="11" Stretch="Uniform" />
+          </Button>
         </StackPanel>
       </Border>
 
-      <!-- Row 2: Terminal Split-Pane Workspace + Command Palette Overlay -->
-      <Grid Grid.Row="2">
+      <!-- Row 2: Terminal Split-Pane Workspace (strictly LTR) + Command Palette Overlay -->
+      <Grid Grid.Row="2" FlowDirection="LeftToRight">
         <Grid x:Name="WorkspaceHost" />
 
         <Border x:Name="PaletteOverlay" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Top"
                 Margin="0,24,0,0" Width="560" MaxHeight="380" CornerRadius="10" BorderThickness="1"
-                Padding="12" BoxShadow="0 12 36 0 #99000000">
+                Padding="12" BoxShadow="0 12 36 0 #B3000000" FlowDirection="RightToLeft">
           <Grid RowDefinitions="Auto,*">
-            <TextBox x:Name="PaletteFilterBox" Grid.Row="0" PlaceholderText="ابحث عن أمر أو إضافة (Ctrl+Shift+P)..."
+            <TextBox x:Name="PaletteFilterBox" Grid.Row="0" PlaceholderText="ابحث عن أمر أو سمة أو إضافة (Ctrl+Shift+P)..."
+                     AutomationProperties.Name="تصفية لوحة الأوامر"
                      TextChanged="PaletteFilterBox_TextChanged" KeyDown="PaletteFilterBox_KeyDown" />
             <ListBox x:Name="PaletteCommandsList" Grid.Row="1" Margin="0,8,0,0" MaxHeight="290"
                      DoubleTapped="PaletteCommandsList_DoubleTapped" KeyDown="PaletteCommandsList_KeyDown" />
@@ -68,21 +98,39 @@
         </Border>
       </Grid>
 
-      <!-- Row 3: Command Assist Bar -->
-      <Border x:Name="CommandAssistBar" Grid.Row="3" IsVisible="False" BorderThickness="0,1,0,0" Padding="10,3">
+      <!-- Row 3: Quick Command Input Bar (Parity with Windows WPF + Stop/Kill) -->
+      <Border x:Name="QuickCommandBar" Grid.Row="3" IsVisible="False" BorderThickness="0,1,0,0" Padding="10,5" FlowDirection="LeftToRight">
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+          <TextBox x:Name="QuickCommandBox" Grid.Column="0" PlaceholderText="أدخل أمراً سريعاً للإرسال إلى الجلسة النشطة..."
+                   FontFamily="JetBrains Mono,Cascadia Code,DejaVu Sans Mono,monospace"
+                   AutomationProperties.Name="شريط الأمر السريع"
+                   KeyDown="QuickCommandBox_KeyDown" />
+          <Button Grid.Column="1" Content="تنفيذ" Click="SendQuickCommand_Click" Padding="12,5" FontSize="12" AutomationProperties.Name="تنفيذ الأمر" />
+          <Button Grid.Column="2" ToolTip.Tip="إيقاف العملية (Ctrl+C)" Click="InterruptActiveSession_Click" Padding="10,5" FontSize="12" AutomationProperties.Name="إيقاف العملية">
+            <StackPanel Orientation="Horizontal" Spacing="4">
+              <Path Data="M6,6 L18,6 L18,18 L6,18 Z" Fill="#EF4444" Width="10" Height="10" Stretch="Uniform" />
+              <TextBlock Text="إيقاف" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </Grid>
+      </Border>
+
+      <!-- Row 4: Command Assist Bar -->
+      <Border x:Name="CommandAssistBar" Grid.Row="4" IsVisible="False" BorderThickness="0,1,0,0" Padding="10,3" FlowDirection="RightToLeft">
         <StackPanel Orientation="Horizontal" Spacing="8">
           <TextBlock Text="اقتراحات الأوامر:" FontSize="11.5" VerticalAlignment="Center" Opacity="0.75" />
-          <StackPanel x:Name="SuggestionsPanel" Orientation="Horizontal" Spacing="6" />
+          <StackPanel x:Name="SuggestionsPanel" Orientation="Horizontal" Spacing="6" FlowDirection="LeftToRight" />
         </StackPanel>
       </Border>
 
-      <!-- Row 4: Status Bar -->
-      <Border x:Name="StatusBar" Grid.Row="4" BorderThickness="0,1,0,0" Padding="10,2">
-        <Grid ColumnDefinitions="*,Auto,Auto,Auto">
-          <TextBlock x:Name="StatusMessageText" Grid.Column="0" FontSize="11.5" VerticalAlignment="Center" />
-          <TextBlock x:Name="DimensionsStatusText" Grid.Column="1" FontSize="11.5" VerticalAlignment="Center" Margin="14,0" />
-          <TextBlock x:Name="PlatformStatusText" Grid.Column="2" FontSize="11.5" VerticalAlignment="Center" Margin="14,0" />
-          <TextBlock x:Name="VersionStatusText" Grid.Column="3" FontSize="11.5" VerticalAlignment="Center" />
+      <!-- Row 5: Status Bar -->
+      <Border x:Name="StatusBar" Grid.Row="5" BorderThickness="0,1,0,0" Padding="10,2" FlowDirection="LeftToRight">
+        <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto">
+          <TextBlock x:Name="StatusMessageText" Grid.Column="0" FontSize="11.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+          <TextBlock x:Name="CwdStatusText" Grid.Column="1" FontSize="11.5" VerticalAlignment="Center" Margin="14,0" MaxWidth="260" TextTrimming="CharacterEllipsis" Opacity="0.8" />
+          <TextBlock x:Name="DimensionsStatusText" Grid.Column="2" FontSize="11.5" VerticalAlignment="Center" Margin="14,0" />
+          <TextBlock x:Name="PlatformStatusText" Grid.Column="3" FontSize="11.5" VerticalAlignment="Center" Margin="14,0" />
+          <TextBlock x:Name="VersionStatusText" Grid.Column="4" FontSize="11.5" VerticalAlignment="Center" />
         </Grid>
       </Border>
     </Grid>
